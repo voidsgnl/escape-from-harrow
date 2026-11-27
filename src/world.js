@@ -1,0 +1,166 @@
+import * as THREE from 'three';
+
+const WALL_H = 3.2;
+
+function grime(base, tiles) {
+  const s = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = s;
+  const g = cv.getContext('2d');
+  g.fillStyle = base;
+  g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.18})`;
+    g.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 3, 1 + Math.random() * 3);
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = Math.random() * s, y = Math.random() * s, r = 20 + Math.random() * 60;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(20,18,10,0.28)');
+    gr.addColorStop(1, 'rgba(20,18,10,0)');
+    g.fillStyle = gr;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  if (tiles) {
+    g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.lineWidth = 2;
+    for (let i = 0; i <= s; i += s / 2) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i, s); g.stroke();
+      g.beginPath(); g.moveTo(0, i); g.lineTo(s, i); g.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+export function buildWorld(scene, sound) {
+  const colliders = [], solids = [], interactables = [], flickers = [];
+  const wallMat = new THREE.MeshStandardMaterial({ map: grime('#6b7772', false), roughness: 0.95 });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x1b2022, roughness: 1 });
+  const floorTex = grime('#4a514f', true);
+
+  function box(w, h, d, mat, x, y, z, { solid = true, collide = false } = {}) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+    if (solid) solids.push(m);
+    let c = null;
+    if (collide) {
+      c = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 };
+      colliders.push(c);
+    }
+    return { mesh: m, collider: c };
+  }
+  const H = (x0, x1, z) => box(x1 - x0 + 0.3, WALL_H, 0.3, wallMat, (x0 + x1) / 2, WALL_H / 2, z, { collide: true });
+  const V = (z0, z1, x) => box(0.3, WALL_H, z1 - z0 + 0.3, wallMat, x, WALL_H / 2, (z0 + z1) / 2, { collide: true });
+  function room(x0, x1, z0, z1) {
+    const w = x1 - x0, d = z1 - z0;
+    const ft = floorTex.clone();
+    ft.needsUpdate = true;
+    ft.repeat.set(w / 2, d / 2);
+    box(w, 0.2, d, new THREE.MeshStandardMaterial({ map: ft, roughness: 0.55 }), (x0 + x1) / 2, -0.1, (z0 + z1) / 2);
+    box(w, 0.2, d, ceilMat, (x0 + x1) / 2, WALL_H + 0.1, (z0 + z1) / 2);
+  }
+  const prop = (x, z, w, h, d, color) =>
+    box(w, h, d, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }), x, h / 2, z, { collide: true });
+
+  function lamp(x, z, color, intensity, flicker) {
+    const panel = new THREE.Mesh(
+      new THREE.BoxGeometry(1.6, 0.06, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: 2 })
+    );
+    panel.position.set(x, WALL_H - 0.03, z);
+    scene.add(panel);
+    const l = new THREE.PointLight(color, intensity, 14, 2);
+    l.position.set(x, WALL_H - 0.4, z);
+    scene.add(l);
+    flickers.push({ l, panel, base: intensity, speed: flicker });
+  }
+
+  // Layout: waiting room (A) -> corridor -> supply room (B) -> sealed door -> exit alcove
+  room(-6, 6, -5, 5); room(6, 18, -1.5, 1.5); room(18, 28, -5, 5); room(28, 31, -1.5, 1.5);
+  H(-6, 6, -5); H(-6, 6, 5); V(-5, 5, -6); V(-5, -1.5, 6); V(1.5, 5, 6);
+  H(6, 18, -1.5); H(6, 18, 1.5);
+  H(18, 28, -5); H(18, 28, 5); V(-5, -1.5, 18); V(1.5, 5, 18); V(-5, -1.5, 28); V(1.5, 5, 28);
+  H(28, 31, -1.5); H(28, 31, 1.5); V(-1.5, 1.5, 31);
+
+  // Waiting room
+  prop(-3, -3.6, 3.2, 1.0, 0.8, 0x3a3f3c);
+  prop(3, 3.7, 2.4, 0.5, 0.6, 0x2c3a46);
+  prop(3, -3.7, 2.4, 0.5, 0.6, 0x2c3a46);
+  prop(-5.2, -4.2, 1, 1, 1, 0x4d4338);
+  prop(-5.3, 4.2, 0.9, 0.9, 0.9, 0x4d4338);
+  lamp(0, 0, 0xbfd8c8, 14, 0.5);
+
+  // Corridor
+  lamp(12, 0, 0xa8c4b8, 9, 2.0);
+
+  // Supply room
+  prop(23, 0, 1.8, 0.9, 1, 0x4a4036);
+  prop(23, -4.5, 6, 1.8, 0.7, 0x2f3438);
+  prop(20, 4, 1, 1, 1, 0x4d4338);
+  prop(26.5, 3.8, 1.4, 1.2, 1.4, 0x4d4338);
+  lamp(23, 2.5, 0xb8c8bc, 7, 1.0);
+
+  // Exit alcove: dim red emergency light
+  lamp(29.6, 0, 0xff3322, 3, 0.4);
+
+  // Note on the reception desk
+  box(0.4, 0.02, 0.3, new THREE.MeshStandardMaterial({ color: 0xd8d2b4, emissive: 0x3a3626 }), -3, 1.01, -3.6, { solid: false });
+  interactables.push({
+    pos: new THREE.Vector3(-3, 0, -3.1), label: 'Read the note',
+    use: (ctx) => ctx.toast('"The supply room door in the east is sealed. The keycard is still on the table in there. Keep your steps quiet. It hears everything."', 9000),
+  });
+
+  // Keycard
+  const cardMat = new THREE.MeshStandardMaterial({ color: 0x113322, emissive: 0x33ff88, emissiveIntensity: 1.6 });
+  const card = box(0.3, 0.02, 0.2, cardMat, 23, 0.92, 0, { solid: false });
+  const cardLight = new THREE.PointLight(0x55ff99, 2, 4, 2);
+  cardLight.position.set(23, 1.2, 0);
+  scene.add(cardLight);
+  interactables.push({
+    pos: new THREE.Vector3(23, 0, 1), label: 'Take the keycard',
+    use: (ctx, self) => {
+      self.done = true;
+      scene.remove(card.mesh, cardLight);
+      ctx.give('keycard');
+      sound.blip(880, 0.25, 'sine', 0.1, 1320);
+      ctx.toast('You take the keycard.');
+    },
+  });
+
+  // Sealed door
+  const door = box(0.25, 2.8, 3, new THREE.MeshStandardMaterial({ color: 0x3b4146, metalness: 0.6, roughness: 0.5 }), 28, 1.4, 0, { collide: true });
+  const reader = box(0.12, 0.2, 0.12, new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2200, emissiveIntensity: 2 }), 27.8, 1.3, 1.7, { solid: false });
+  let opening = false;
+  interactables.push({
+    pos: new THREE.Vector3(27.2, 0, 1.2), label: 'Use the card reader',
+    use: (ctx, self) => {
+      if (!ctx.has('keycard')) { sound.blip(110, 0.3, 'square', 0.08); ctx.toast('Access denied. The reader wants a keycard.'); return; }
+      opening = true;
+      self.done = true;
+      door.collider.active = false;
+      reader.mesh.material.emissive.set(0x22ff66);
+      sound.blip(70, 1.2, 'sawtooth', 0.12, 40);
+      ctx.toast('The door grinds open. The next area arrives in phase 2.', 7000);
+    },
+  });
+
+  scene.updateMatrixWorld(true);
+  return {
+    colliders, solids, interactables,
+    update(t, dt) {
+      for (const f of flickers) {
+        const n = Math.sin(t * 37 * f.speed) * Math.sin(t * 11.3 * f.speed);
+        const out = Math.sin(t * 2.1 * f.speed) * Math.sin(t * 7.7 * f.speed) > 0.93;
+        const k = out ? 0.08 : 0.82 + 0.18 * n;
+        f.l.intensity = f.base * k;
+        f.panel.material.emissiveIntensity = 2 * k;
+      }
+      if (opening && door.mesh.position.y < 4.4) door.mesh.position.y += dt * 1.1;
+    },
+  };
+}
