@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Escape from Harrow</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: 'Courier New', monospace; color: #cfe3d8; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(220,240,230,.55); }
+  #stamina { position: absolute; left: 24px; bottom: 24px; width: 160px; height: 4px; background: rgba(255,255,255,.12); }
+  #stamina i { display: block; height: 100%; width: 100%; background: #9fc7b3; transition: opacity .3s; }
+  #inv { position: absolute; right: 24px; bottom: 22px; font-size: 14px; opacity: .8; }
+  #prompt { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); font-size: 16px; opacity: 0; transition: opacity .15s; text-shadow: 0 0 8px #000; }
+  #toast { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); width: min(560px, 88vw); text-align: center; font-size: 17px; line-height: 1.5; opacity: 0; transition: opacity .6s; text-shadow: 0 0 10px #000; }
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(2,5,6,.86); text-align: center; padding: 24px; }
+  #start h1 { margin: 0; font-size: clamp(32px, 7vw, 64px); font-weight: 400; letter-spacing: .08em; }
+  #start p { margin: 0; max-width: 460px; line-height: 1.6; opacity: .75; }
+  #go { cursor: pointer; font: inherit; font-size: 18px; color: #cfe3d8; background: none; border: 1px solid #5f7a6e; padding: 12px 32px; }
+  #go:hover, #go:focus-visible { background: #1b2a24; outline: none; }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="dot"></div>
+  <div id="stamina"><i></i></div>
+  <div id="inv"></div>
+  <div id="prompt"></div>
+  <div id="toast"></div>
+</div>
+<div id="start">
+  <h1>Escape from Harrow</h1>
+  <p>You wake up in the east wing of a closed hospital. Find a way out. Whatever else is in here, you can't fight it.</p>
+  <p>WASD move &nbsp; Mouse look &nbsp; Shift sprint &nbsp; C crouch &nbsp; F flashlight &nbsp; E interact</p>
+  <button id="go">Start</button>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
