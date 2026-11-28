@@ -10,8 +10,11 @@ import { Sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// The canvas's own antialias flag has no effect once post-processing renders to offscreen
+// targets, so MSAA is requested on the composer's render target instead.
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const pixelRatio = Math.min(devicePixelRatio, 2);
+renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -33,10 +36,14 @@ const player = new Player(scene, camera, world);
 
 // Post-processing: bloom, cold grade, vignette, chromatic fringe, film grain
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 } },
+  uniforms: {
+    tDiffuse: { value: null },
+    time: { value: 0 },
+    res: { value: new THREE.Vector2(innerWidth, innerHeight) },
+  },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float time; uniform vec2 res; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + time) * 43758.5453); }
     void main(){
       vec2 c = vUv - 0.5; float d = dot(c, c);
@@ -45,11 +52,17 @@ const grade = new ShaderPass({
       float l = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(l), col, 0.8) * vec3(0.92, 1.0, 1.0);
       col *= 1.0 - smoothstep(0.12, 0.62, d * 1.9) * 0.75;
-      col += (h(vUv * vec2(1920.0, 1080.0)) - 0.5) * 0.06;
+      col += (h(vUv * res) - 0.5) * 0.06;
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
-const composer = new EffectComposer(renderer);
+const target = new THREE.WebGLRenderTarget(innerWidth * pixelRatio, innerHeight * pixelRatio, {
+  type: THREE.HalfFloatType,
+  samples: 4,
+});
+const composer = new EffectComposer(renderer, target);
+composer.setPixelRatio(pixelRatio);
+composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.8, 0.85));
 composer.addPass(grade);
@@ -60,13 +73,14 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
+  grade.uniforms.res.value.set(innerWidth, innerHeight);
 });
 
 // Input
 const input = { keys: new Set(), mx: 0, my: 0 };
 let locked = false;
 addEventListener('keydown', (e) => {
-  if (!locked) return;
+  if (!locked || e.repeat) return;
   input.keys.add(e.code);
   if (e.code === 'KeyF') player.toggleLight();
   if (e.code === 'KeyE') interact();
@@ -77,15 +91,29 @@ addEventListener('mousemove', (e) => {
   input.mx += e.movementX;
   input.my += e.movementY;
 });
+
+// Browsers refuse a new pointer lock for about a second after Esc, so retry once if it fails.
+let lockRetried = false;
+function lockPointer() {
+  const p = renderer.domElement.requestPointerLock();
+  if (p && p.catch) p.catch(() => {});
+}
 $('go').addEventListener('click', () => {
+  lockRetried = false;
   sound.start();
-  renderer.domElement.requestPointerLock();
+  lockPointer();
+});
+document.addEventListener('pointerlockerror', () => {
+  if (lockRetried) return;
+  lockRetried = true;
+  setTimeout(lockPointer, 1100);
 });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   $('start').style.display = locked ? 'none' : 'flex';
   $('go').textContent = 'Resume';
-  if (!locked) input.keys.clear();
+  if (locked) sound.resume();
+  else { input.keys.clear(); sound.pause(); }
 });
 
 // HUD helpers

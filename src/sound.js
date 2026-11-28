@@ -31,6 +31,9 @@ export class Sound {
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   }
 
+  pause() { if (this.ctx) this.ctx.suspend(); }
+  resume() { if (this.ctx) this.ctx.resume(); }
+
   step(v, crouch) {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;

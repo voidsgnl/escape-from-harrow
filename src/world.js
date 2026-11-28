@@ -35,6 +35,21 @@ function grime(base, tiles) {
   return t;
 }
 
+// Scale a BoxGeometry's UVs to world size so a texture tiles at a fixed size (in metres)
+// instead of stretching across the whole box. BoxGeometry face order: +x, -x, +y, -y, +z, -z.
+function tileUVs(geo, w, h, d, tile) {
+  const uv = geo.attributes.uv;
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) {
+    const [a, b] = dims[f];
+    for (let i = 0; i < 4; i++) {
+      const k = f * 4 + i;
+      uv.setXY(k, (uv.getX(k) * a) / tile, (uv.getY(k) * b) / tile);
+    }
+  }
+  uv.needsUpdate = true;
+}
+
 export function buildWorld(scene, sound) {
   const colliders = [], solids = [], interactables = [], flickers = [];
   const wallMat = new THREE.MeshStandardMaterial({ map: grime('#6b7772', false), roughness: 0.95 });
@@ -42,7 +57,9 @@ export function buildWorld(scene, sound) {
   const floorTex = grime('#4a514f', true);
 
   function box(w, h, d, mat, x, y, z, { solid = true, collide = false } = {}) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    const geo = new THREE.BoxGeometry(w, h, d);
+    if (mat === wallMat) tileUVs(geo, w, h, d, WALL_H);
+    const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
     scene.add(m);
@@ -125,7 +142,10 @@ export function buildWorld(scene, sound) {
     pos: new THREE.Vector3(23, 0, 1), label: 'Take the keycard',
     use: (ctx, self) => {
       self.done = true;
-      scene.remove(card.mesh, cardLight);
+      // Hide the mesh and dim the light instead of removing the light: removing it would change
+      // the scene's light count and force every lit material to recompile.
+      card.mesh.visible = false;
+      cardLight.intensity = 0;
       ctx.give('keycard');
       sound.blip(880, 0.25, 'sine', 0.1, 1320);
       ctx.toast('You take the keycard.');
@@ -160,7 +180,17 @@ export function buildWorld(scene, sound) {
         f.l.intensity = f.base * k;
         f.panel.material.emissiveIntensity = 2 * k;
       }
-      if (opening && door.mesh.position.y < 4.4) door.mesh.position.y += dt * 1.1;
+      if (opening) {
+        door.mesh.position.y += dt * 1.1;
+        if (door.mesh.position.y >= 4.4) {
+          // Fully raised: hide it so it doesn't poke through the ceiling, and stop the
+          // camera ray from hitting it.
+          opening = false;
+          door.mesh.visible = false;
+          const i = solids.indexOf(door.mesh);
+          if (i >= 0) solids.splice(i, 1);
+        }
+      }
     },
   };
 }
