@@ -1,7 +1,14 @@
 import * as THREE from 'three';
 
 const WALK = 2.3, SPRINT = 4.8, CROUCH = 1.2, RADIUS = 0.35, CAM_DIST = 3.4;
+const LIGHT_INTENSITY = 70;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// Scratch vectors reused every frame to avoid garbage-collection stutter
+const _right = new THREE.Vector3();
+const _origin = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _fwd = new THREE.Vector3();
 
 function makeRig() {
   const std = (c, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
@@ -55,7 +62,7 @@ export class Player {
     this.rig = makeRig();
     scene.add(this.rig.group);
 
-    this.spot = new THREE.SpotLight(0xdfeee6, 70, 30, 0.4, 0.55, 1.6);
+    this.spot = new THREE.SpotLight(0xdfeee6, LIGHT_INTENSITY, 30, 0.4, 0.55, 1.6);
     this.spot.castShadow = true;
     this.spot.shadow.mapSize.set(1024, 1024);
     this.spot.shadow.bias = -0.0004;
@@ -64,7 +71,9 @@ export class Player {
 
   toggleLight() {
     this.lightOn = !this.lightOn;
-    this.spot.visible = this.lightOn;
+    // Change intensity rather than visibility: toggling visible changes the scene's light
+    // count, which makes three.js recompile every lit material and hitch.
+    this.spot.intensity = this.lightOn ? LIGHT_INTENSITY : 0;
   }
 
   collide() {
@@ -96,10 +105,11 @@ export class Player {
     const len = Math.hypot(dx, dz);
     if (len > 0) { dx /= len; dz /= len; }
 
-    const wantCrouch = k.has('KeyC') || k.has('ControlLeft');
+    // C only: Ctrl+W would close the browser tab
+    const wantCrouch = k.has('KeyC');
     if (this.stamina <= 0.02) this.tired = true;
     if (this.stamina > 0.3) this.tired = false;
-    const sprint = len > 0 && !wantCrouch && !this.tired && k.has('ShiftLeft');
+    const sprint = len > 0 && !wantCrouch && !this.tired && (k.has('ShiftLeft') || k.has('ShiftRight'));
     this.stamina = clamp(this.stamina + (sprint ? -0.22 : 0.15) * dt, 0, 1);
 
     const speed = sprint ? SPRINT : wantCrouch ? CROUCH : WALK;
@@ -140,25 +150,24 @@ export class Player {
 
   updateCamera(dt, sy, cy) {
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    const right = new THREE.Vector3(cy, 0, -sy);
-    const origin = new THREE.Vector3(this.pos.x, 1.5 - this.crouch * 0.4, this.pos.z).addScaledVector(right, 0.65);
-    const dir = new THREE.Vector3(sy * cp, sp, cy * cp);
+    _right.set(cy, 0, -sy);
+    _origin.set(this.pos.x, 1.5 - this.crouch * 0.4, this.pos.z).addScaledVector(_right, 0.65);
+    _dir.set(sy * cp, sp, cy * cp);
 
     // Pull the camera in when walls or props are behind the player
-    this.ray.set(origin, dir);
+    this.ray.set(_origin, _dir);
     this.ray.far = CAM_DIST + 0.3;
     const hits = this.ray.intersectObjects(this.world.solids, false);
     const allowed = hits.length ? Math.max(0.5, hits[0].distance - 0.3) : CAM_DIST;
     if (allowed < this.camDist) this.camDist = allowed;
     else this.camDist += (allowed - this.camDist) * Math.min(1, dt * 3);
 
-    this.camera.position.copy(origin).addScaledVector(dir, this.camDist);
-    this.camera.lookAt(origin);
+    this.camera.position.copy(_origin).addScaledVector(_dir, this.camDist);
+    this.camera.lookAt(_origin);
 
     // Flashlight leaves the shoulder and aims where the crosshair points
-    const fwd = new THREE.Vector3();
-    this.camera.getWorldDirection(fwd);
-    this.spot.position.set(this.pos.x + right.x * 0.3, 1.35 - this.crouch * 0.3, this.pos.z + right.z * 0.3);
-    this.spot.target.position.copy(this.camera.position).addScaledVector(fwd, 18);
+    this.camera.getWorldDirection(_fwd);
+    this.spot.position.set(this.pos.x + _right.x * 0.3, 1.35 - this.crouch * 0.3, this.pos.z + _right.z * 0.3);
+    this.spot.target.position.copy(this.camera.position).addScaledVector(_fwd, 18);
   }
 }
