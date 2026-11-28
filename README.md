@@ -35,8 +35,9 @@ Turn it on once under Settings > Pages > Build and deployment > Source: GitHub A
 **Phase 1 (done):** third-person controller with a collision-aware over-the-shoulder camera, animated character, flashlight with shadows, flickering lights, post-processing (bloom, vignette, grain), procedural audio, and a small playable slice: read a note, find a keycard, unlock a door.
 
 **Next:**
-2. Larger campus level, props and decals
-3. Inventory, puzzles, save system
-4. Creature AI with navmesh, hearing and hiding spots
-5. Real models, animations and spatial audio
-6. Menus, endings and polish
+
+- Phase 2: larger campus level, props and decals
+- Phase 3: inventory, puzzles, save system
+- Phase 4: creature AI with navmesh, hearing and hiding spots
+- Phase 5: real models, animations and spatial audio
+- Phase 6: menus, endings and polish
