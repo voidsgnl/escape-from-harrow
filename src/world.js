@@ -66,7 +66,9 @@ export function buildWorld(scene, sound) {
     if (solid) solids.push(m);
     let c = null;
     if (collide) {
-      c = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 };
+      // `top` lets the creature's sight see over low props (a collider shorter than eye height
+      // blocks movement but not line of sight).
+      c = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top: y + h / 2 };
       colliders.push(c);
     }
     return { mesh: m, collider: c };
@@ -125,6 +127,17 @@ export function buildWorld(scene, sound) {
   // Exit alcove: dim red emergency light
   lamp(29.6, 0, 0xff3322, 3, 0.4);
 
+  // Creature patrol waypoints (x, z). The creature links any two that have a clear straight
+  // line between them, so keep each point at least 0.5 m away from walls and props.
+  const waypoints = [
+    // Waiting room
+    { x: -4, z: 2 }, { x: 0, z: 3 }, { x: 0, z: 0 }, { x: -4, z: -1.5 }, { x: 0, z: -2.5 }, { x: 4.5, z: 0 },
+    // Corridor (includes both doorways)
+    { x: 6, z: 0 }, { x: 9, z: 0 }, { x: 12, z: 0 }, { x: 15, z: 0 }, { x: 18, z: 0 },
+    // Supply room
+    { x: 20.5, z: 0 }, { x: 21.5, z: 3 }, { x: 23, z: 2.3 }, { x: 23, z: -2.3 }, { x: 26, z: 0 }, { x: 26, z: -2.5 },
+  ];
+
   // Note on the reception desk
   box(0.4, 0.02, 0.3, new THREE.MeshStandardMaterial({ color: 0xd8d2b4, emissive: 0x3a3626 }), -3, 1.01, -3.6, { solid: false });
   interactables.push({
@@ -159,19 +172,25 @@ export function buildWorld(scene, sound) {
   interactables.push({
     pos: new THREE.Vector3(27.2, 0, 1.2), label: 'Use the card reader',
     use: (ctx, self) => {
-      if (!ctx.has('keycard')) { sound.blip(110, 0.3, 'square', 0.08); ctx.toast('Access denied. The reader wants a keycard.'); return; }
+      if (!ctx.has('keycard')) {
+        sound.blip(110, 0.3, 'square', 0.08);
+        ctx.noise?.({ x: 27.2, z: 1.2 }, 4);            // the buzzer carries a little
+        ctx.toast('Access denied. The reader wants a keycard.');
+        return;
+      }
       opening = true;
       self.done = true;
       door.collider.active = false;
       reader.mesh.material.emissive.set(0x22ff66);
       sound.blip(70, 1.2, 'sawtooth', 0.12, 40);
+      ctx.noise?.({ x: 28, z: 0 }, 14);                  // the grinding door is loud
       ctx.toast('The door grinds open. The next area arrives in phase 2.', 7000);
     },
   });
 
   scene.updateMatrixWorld(true);
   return {
-    colliders, solids, interactables,
+    colliders, solids, interactables, waypoints,
     update(t, dt) {
       for (const f of flickers) {
         const n = Math.sin(t * 37 * f.speed) * Math.sin(t * 11.3 * f.speed);
