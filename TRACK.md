@@ -1,90 +1,108 @@
-# TRACK.md: Escape from Harrow, creature AI work
+# TRACK.md: Escape from Harrow
 
 Progress log so work can resume in any new chat. **Update this file whenever a step finishes.**
 
-## Status: creature merged into `main`, still UNTESTED. Waiting for a human playtest.
+## Status
 
-## Goal
+- Phases 1 and 2 are merged into `main` but **untested** (nobody has run the creature yet).
+- **Phase 3 (day/night + safe room) is in progress.**
 
-Add a hunting creature that reacts to sound, so the game becomes a real stealth-horror loop.
-Everything else (more levels, art, saves) waits until this is playtested.
+## Vision
 
-## Workflow
+A place you can't leave. By day you scavenge; when the light fades something comes out of the dark and hunts you. Safety is a lit room, and the rules of what keeps it out are learned the hard way. Slow mystery, no full explanation. Mood reference: the TV series *FROM* (night is the danger, light protects, monsters imitate people).
 
-- **Work directly on `main`** (owner's request, 2026-11-29). No more feature branches unless asked.
-- PR #1 (review fixes) and PR #2 (creature AI + this file) are both merged.
-- `package-lock.json` was added by the owner. `LICENSE` (MIT, copyright KAKUNGA MIKE 2026) was added by Claude at the owner's request, and `package.json` declares it.
+**Core rules of the game world**
 
-## Design (decided)
+1. Night is dangerous, day is safe to explore.
+2. A lit, steady-light room is safe. The creature cannot enter it, see into it, or hear you inside it.
+3. The creature hunts by sound and sight (noise radii and sight ranges are in `src/creature.js`).
+4. (Later) It imitates voices at the door. Opening is the mistake.
+5. (Later) The roads loop back; there is no leaving until the mystery is solved.
 
-**States:** `wander` -> `investigate` -> `chase` -> `search` -> back to `wander`.
+**Creative guardrails:** take the *ideas and mood* only. Use our own town (Harrow), our own characters, our own rule for what keeps creatures out. Do **not** use the series' name, characters, plot points, logo, music, or distinctive items (like its talismans).
+
+## Phases
+
+| # | Phase | Goal | Done when | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Vertical slice | Third-person controller, flashlight, post-processing, procedural audio, note -> keycard -> door | Playable in browser | **Done** |
+| 2 | Creature AI | A hunter that reacts to sound and sight, caught/retry flow, `?debug` readout | Playtested and tuned | Merged, **untested** |
+| 3 | Day/night + safe room | Day, dusk, night, dawn cycle. Creature only active at night. Waiting room is a safe zone. | A full day cycle plays; creature can't enter the safe room; Z skips the night | **In progress** |
+| 4 | Lamp fuel | Lamps need fuel gathered by day, so you must plan for the night | Safe room goes dark if fuel runs out; fuel is found/used | Planned |
+| 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | Planned |
+| 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. | A knock/voice event that can kill you if you open | Planned |
+| 7 | Mystery and ending | Notes/clues that hint at why the town exists; a real way out (or a real ending) | A playable start-to-finish run | Planned |
+| 8 | Look, sound, polish | PS1-style look or real models, spatial audio, hiding spots, first-person camera test, quality settings, FPS counter, menus | Ready to share (itch.io / Pages) | Planned |
+
+Rule of thumb: **playtest after every phase** before starting the next. Keep each phase small enough to finish in a weekend.
+
+## Phase 3 design (decided)
 
 | Thing | Rule |
 | --- | --- |
-| Hearing | Footsteps emit noise. Crouch radius 2 m, walk about 6 m, sprint about 11 m (`1.5 + 9.5 * speedRatio`). Through walls the radius is x0.65. |
-| Sight | 14 m with flashlight on, 6 m with it off, x0.6 when crouched. About 140 degree cone, always notices within 1.8 m. Needs line of sight at eye height 1.3 m (props under 1.3 m don't block). |
-| Speed | wander 1.4, investigate 2.2, chase 4.4, search 1.0 (player: walk 2.3, sprint 4.8 for about 4.5 s of stamina). |
-| Lose player | No sight for 5 s, or it reaches the last known spot, then it searches for 5 s, then wanders. |
-| Caught | Distance under 0.9 m: "It found you" overlay, Retry respawns the player and resets the creature. World progress (keycard, door) is kept. |
-| Navigation | Hand-placed waypoints in `world.js` (`waypoints`), auto-linked when the straight segment is clear of colliders, Dijkstra over the graph. No navmesh needed yet. |
-| Wander | 35% of picks head for the waypoint nearest the player (keeps pressure on), otherwise random. |
-| Extra noise | Door opening calls `ctx.noise(...)` (radius 14), the "access denied" buzzer radius 4. |
-| Feedback | Creature footsteps (`sound.thud`) fade with distance, a growl on chase start, red screen-edge "dread" overlay while chased. |
-| Lights | The creature adds **no** three.js lights (changing the light count causes shader recompile hitches). Eyes are an unlit red `MeshBasicMaterial`. |
-| Debug | Open the game with `?debug` in the URL to show creature state, distance and whether it sees you. |
+| Cycle | day 120 s, dusk 40 s, night 75 s, dawn 15 s (tunable at the top of `src/daynight.js`). Time only runs while playing (not paused, not dead). |
+| Creature | Only active at **night**. It appears at the waypoint farthest from the player when night starts, and vanishes at dawn. |
+| Safe room | The waiting room (`safeZones` in `src/world.js`). The creature can't path into it, see into it, hear noises inside it, or catch you inside. If it is chasing you when you step in, it gives up and searches. |
+| Readable rule | The safe room's lamp does not flicker (steady light = safe). Every other lamp still flickers. |
+| Sleep | Press **Z** inside the safe room at night to skip to dawn. |
+| Dusk | Siren (three blips) and a toast warning to get back to the safe room. |
+| Visuals | Ambient light colour/intensity and fog follow a `darkness` value (0 day, 1 night). Only intensity/colour change, never the number of lights (avoids shader recompile hitches). |
+| HUD | Clock at the top right: `Day N · Phase m:ss`. |
 
 ## Checklist
 
 - [x] Review fixes merged (PR #1)
-- [x] Creature AI merged (PR #2): `creature.js`, `world.js`, `sound.js`, `index.html`, `main.js`
-- [x] `package-lock.json` added (by owner)
-- [x] `LICENSE` (MIT) added, `license` field in `package.json`
-- [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused when writing under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Ready-to-use content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
-- [ ] **Playtest** (needs a human, see below)
-- [ ] Fix whatever the playtest finds
+- [x] Creature AI merged (PR #2)
+- [x] `package-lock.json` (owner), MIT `LICENSE`
+- [x] TRACK.md phases documented
+- [ ] `src/daynight.js`
+- [ ] `src/world.js`: `safeZones`, `inSafe()`, steady safe-room lamp
+- [ ] `src/creature.js`: `active` flag, `activate()/deactivate()`, safe-zone rules
+- [ ] `index.html`: `#clock`
+- [ ] `src/main.js`: wire the cycle, visuals, siren, Z to sleep, HUD
+- [ ] README status updated
+- [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
+- [ ] **Playtest phases 2 and 3** (needs a human)
 
-## Playtest checklist (do this before more features)
+## Playtest checklist
 
+Phase 2 (creature):
 1. `npm install && npm run dev`, open the URL with `?debug`. Check the browser console for errors first.
 2. Walk normally: does it investigate within about 6 m? Sprint: within about 11 m? Crouch: only when very close?
-3. Get seen, then run: can you escape by breaking line of sight, with flashlight off, or by outrunning it while stamina lasts?
-4. Does it ever get stuck on a wall or prop? (watch the `?debug` state stay in one place)
-5. Does "Try again" work every time (pointer lock comes back, creature starts far away)?
-6. Does the door-opening noise pull it toward the exit?
-7. Is it scary or just annoying? Tune the numbers in `CFG` at the top of `src/creature.js`.
+3. Get seen, then run: can you escape by breaking line of sight, flashlight off, or outrunning it while stamina lasts?
+4. Does it ever get stuck on a wall or prop?
+5. Does "Try again" work every time?
 
-Write results below under "Playtest notes".
+Phase 3 (day/night):
+1. Does the room get visibly darker from day to dusk to night, and brighter at dawn?
+2. At night, can you stand in the waiting room safely while the creature lurks outside? Can it ever enter or catch you there?
+3. If it chases you and you step into the waiting room, does it give up?
+4. Does Z skip the night, and does the creature vanish at dawn?
+5. Is the day long enough to fetch the keycard and get back? Is the night too boring or too short?
+
+Write results under "Playtest notes".
 
 ## Playtest notes
 
 _(empty, add findings here)_
 
-## Known risks (untested code, check these first)
+## Known risks (untested code)
 
 - Nothing has been run or built. Any typo will show up as a console error on first load.
-- Waypoints were placed by hand and checked on paper only. If the creature walks into a wall or never reaches a room, adjust the `waypoints` list in `world.js`.
-- The creature starts at the waypoint farthest from the player spawn (in the supply room), so it may be right next to the keycard. Move the spawn if that's too harsh.
-- Darkness only shortens its sight range (6 m), it doesn't make you invisible.
+- Waypoints were placed by hand. If the creature walks into a wall or never reaches a room, adjust `waypoints` in `src/world.js`.
+- Daytime ambient light is a guess (colour `0x8ea39d`). Tune it in `src/main.js` (`applyDarkness`) if the day looks flat or too bright.
 - Pointer lock after "Try again" depends on the browser accepting it right after exiting lock. There is a one-time retry, then the start menu comes back.
-
-## Next after playtest
-
-- Hiding spots (lockers/under desks) so a chase can be escaped by hiding.
-- First-person camera toggle test (third-person shows too much).
-- Expand level: loops to run around, more rooms.
-- PS1-style look, quality settings, FPS counter.
 
 ## Resume notes (for a new Claude session)
 
-- Repo: `voidsgnl/escape-from-harrow`. Read this file, then `src/creature.js`.
-- Commit directly to `main`.
-- The GitHub token **cannot create files under `.github/workflows`** (missing `workflow` scope). Don't retry; ask the owner.
-- `push_files` failed in earlier sessions. Use `create_or_update_file` **one file at a time**, passing the current `sha` when updating.
-- Network is off in the Claude sandbox, so nothing here has been run or built. Everything is untested until a human runs it.
+- Repo: `voidsgnl/escape-from-harrow`. Read this file, then `src/creature.js` and `src/daynight.js`.
+- Commit directly to `main` (owner's request).
+- The GitHub token **cannot create files under `.github/workflows`**. Don't retry; ask the owner.
+- `push_files` failed in earlier sessions. Use `create_or_update_file` **one file at a time**, passing the current `sha` when updating (read it with `get_file_contents`).
+- Network is off in the Claude sandbox, so nothing here has been run or built.
 - Conventions: Three.js ^0.170, Vite, plain JS modules, no framework. Player forward vector is `(-sin(face), -cos(face))`.
 
 ## Log
 
-- 2026-11-28: Review fixes (PR #1) merged. Creature AI built on branch `creature-ai`, PR #2 opened.
-- 2026-11-29: PR #2 merged. Owner added `package-lock.json` and asked to work directly on `main`. Deploy workflow write refused again (token scope).
-- 2026-11-29: MIT `LICENSE` added and declared in `package.json`.
+- 2026-11-28: Review fixes (PR #1) merged. Creature AI built, PR #2 opened.
+- 2026-11-29: PR #2 merged. `package-lock.json` added by owner. MIT `LICENSE` added. Owner chose a *FROM*-like feel (night danger, light protects). Phases documented. Phase 3 started.
