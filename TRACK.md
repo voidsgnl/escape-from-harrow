@@ -5,8 +5,8 @@ Progress log so work can resume in any new chat. **Update this file whenever a s
 ## Status
 
 - Phases 1 to 3 are all in `main`. Phases 2 and 3 are code complete but **untested** (nobody has run them yet).
-- **Next step for a human: playtest** (checklists below). Next phase after that: Phase 4 (lamp fuel).
-- **Side task, waiting on the owner:** a better-looking player character (see "Player model upgrade").
+- Player character upgrade: the loader is written and uses the owner's Kenney-style `character-*.glb` models. **Untested**, and the clip names are unknown until someone opens the console.
+- **Next step for a human: run the game** (checklists below). Next phase after that: Phase 4 (lamp fuel).
 
 ## Vision
 
@@ -31,25 +31,19 @@ A place you can't leave. By day you scavenge; when the light fades something com
 | 3 | Day/night + safe room | Day, dusk, night, dawn cycle. Creature only active at night. Waiting room is a safe zone. | A full day cycle plays; creature can't enter the safe room; Z skips the night | Code complete, **untested** |
 | 4 | Lamp fuel | Lamps need fuel gathered by day, so you must plan for the night | Safe room goes dark if fuel runs out; fuel is found/used | Planned |
 | 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | Planned |
-| 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. Possible human-form disguise with learnable tells. | A knock/voice event that can kill you if you open | Planned |
+| 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. Possible human-form disguise with learnable tells (reuse another `character-*.glb`). | A knock/voice event that can kill you if you open | Planned |
 | 7 | Mystery and ending | Notes/clues that hint at why the town exists; a real way out (or a real ending) | A playable start-to-finish run | Planned |
 | 8 | Look, sound, polish | PS1-style look or real models, spatial audio, hiding spots, first-person camera test, quality settings, FPS counter, menus | Ready to share (itch.io / Pages) | Planned |
 
 Rule of thumb: **playtest after every phase** before starting the next. Keep each phase small enough to finish in a weekend.
 
-## Player model upgrade (side task)
+## Player model (done, needs verification)
 
-Problem: the player is built from boxes and spheres, so it looks like a Minecraft figure.
-
-- **Option 1 (procedural):** rebuild the rig with rounded parts, bending knees/elbows, clothing details, flashlight in hand. No files needed. Claude can do this at any time.
-- **Option 2 (real model):** load a rigged `.glb` with animations. **Folder created:** `public/models/` (see `public/models/README.md` for the exact requirements). The owner needs to add `player.glb` (CC0 sources: Quaternius, Kenney) and a line in `CREDITS.md`.
-- **Option 3:** try a first-person camera instead (the body is then barely visible). Was suggested for playtesting anyway.
-
-Decision pending: owner has asked for the folder (done). When `player.glb` appears in `public/models/`:
-1. Write a loader using `GLTFLoader` (`three/addons/loaders/GLTFLoader.js`) and `AnimationMixer`.
-2. Print the animation clip names to the console, then map them: idle, walk, run (sprint), crouch (fallback: scale the walk clip).
-3. Keep the box character as a fallback if the file fails to load.
-4. Match the model's facing to the player's forward vector `(-sin(face), -cos(face))`, set its height to about 1.75 m, keep the flashlight attached to the right hand bone if one exists.
+- Owner added 18 characters `public/models/character-a.glb` to `character-r.glb` plus `public/models/Textures/` (looks like Kenney's blocky character pack; license to be confirmed in `CREDITS.md`).
+- `src/character.js`: `loadCharacter(url, { flip })` loads the GLB with `GLTFLoader`, rescales to 1.75 m, stands it on the floor, matches clips by name (`idle`, `walk`, `sprint|run`, `crouch`), crossfades, scales walk/run playback with speed, squashes slightly if there is no crouch clip. Logs the clip names as `[character] ... animations: [...]`.
+- `src/player.js`: loads `character-a.glb` by default. `?char=b` picks another letter, `?char=none` keeps the old box character, `?flip` turns the model around. The box character is shown until the model loads and stays if loading fails.
+- **Not done / unknown:** the real clip names (check the console), whether the model faces the right way (`?flip`), whether the flashlight should attach to a hand bone (currently still at the shoulder), whether these blocky characters look human enough for the owner. Note these pack characters are blocky by design.
+- If the clip names don't match, update the regexes in `src/character.js` (`find(/walk/i)` etc.).
 
 ## Phase 3 design (implemented)
 
@@ -70,14 +64,22 @@ Decision pending: owner has asked for the folder (done). When `player.glb` appea
 - [x] Review fixes merged (PR #1), creature AI merged (PR #2)
 - [x] `package-lock.json` (owner), MIT `LICENSE`
 - [x] Phases documented
-- [x] Phase 3: `src/daynight.js`, `world.js` safe zones, `creature.js` active flag and safe-zone rules, `index.html` clock, `main.js` wiring, README
-- [x] `public/models/` folder and `CREDITS.md` created
-- [ ] Owner adds `public/models/player.glb` (or chooses option 1 / 3), then the player model is swapped in
+- [x] Phase 3 code: `daynight.js`, safe zones, creature active flag, clock HUD, README
+- [x] `public/models/` with 18 characters (owner), `CREDITS.md`
+- [x] Character loader (`src/character.js`) and player integration
+- [ ] Owner confirms the character pack's license in `CREDITS.md`
+- [ ] Verify the model in the browser: faces forward, animates, console shows the clip names
 - [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
 - [ ] **Playtest phases 2 and 3** (needs a human)
 - [ ] Fix whatever the playtest finds, then start Phase 4
 
 ## Playtest checklist
+
+Character:
+1. Open the game and the browser console. Is there a `[character] ... animations:` line? Any red errors?
+2. Does the character face the direction it walks? If it walks backwards, add `?flip` to the URL.
+3. Do idle, walk, sprint and crouch animate? If something doesn't, send the clip names from the console.
+4. Try `?char=b`, `?char=c`... and pick the one you like.
 
 Phase 2 (creature):
 1. `npm install && npm run dev`, open the URL with `?debug`. Check the browser console for errors first.
@@ -107,14 +109,15 @@ _(empty, add findings here)_
 - The first night may feel empty if the creature spawns far away. Its `huntBias` makes it drift toward the door.
 - The dusk siren uses `setTimeout`, so pausing during the siren can leave a late tone.
 - Pointer lock after "Try again" depends on the browser accepting it right after exiting lock. There is a one-time retry, then the start menu comes back.
+- Character: the model's facing, clip names and scale were guessed (glTF models usually face +Z, so the loader turns them 180 degrees). The 17 unused characters are still copied into every build.
 
 ## Resume notes (for a new Claude session)
 
-- Repo: `voidsgnl/escape-from-harrow`. Read this file, then `src/creature.js` and `src/daynight.js`.
+- Repo: `voidsgnl/escape-from-harrow`. Read this file, then `src/creature.js`, `src/daynight.js`, `src/character.js`.
 - Commit directly to `main` (owner's request).
 - The GitHub token **cannot create files under `.github/workflows`**. Don't retry; ask the owner.
 - `push_files` failed in earlier sessions. Use `create_or_update_file` **one file at a time**, passing the current `sha` when updating (read it with `get_file_contents`).
-- Claude cannot upload binary files (models, audio) to the repo; the owner must add them.
+- Claude cannot upload binary files (models, audio) to the repo and cannot inspect them; the owner adds them and reports what the console prints.
 - Network is off in the Claude sandbox, so nothing here has been run or built.
 - Conventions: Three.js ^0.170, Vite, plain JS modules, no framework. Player forward vector is `(-sin(face), -cos(face))`.
 
@@ -123,4 +126,4 @@ _(empty, add findings here)_
 - 2026-11-28: Review fixes (PR #1) merged. Creature AI built, PR #2 opened.
 - 2026-11-29: PR #2 merged. `package-lock.json` added by owner. MIT `LICENSE` added. Owner chose a *FROM*-like feel (night danger, light protects). Phases documented.
 - 2026-11-29: Phase 3 built directly on `main`: `daynight.js`, safe zones, creature active flag, clock HUD, Z to wait for dawn, README updated. Awaiting playtest.
-- 2026-11-29: Owner wants a more human-looking player (currently box/Minecraft style). Created `public/models/` (with README of requirements) and `CREDITS.md`. Waiting for `player.glb`.
+- 2026-11-29: Owner added 18 character GLBs + Textures. Wrote `src/character.js` and wired it into `player.js` (`?char`, `?flip`, `?char=none`). Updated `CREDITS.md` and the models README. Awaiting first run.
