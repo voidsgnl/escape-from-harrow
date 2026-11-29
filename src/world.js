@@ -106,13 +106,22 @@ export function buildWorld(scene, sound) {
   H(18, 28, -5); H(18, 28, 5); V(-5, -1.5, 18); V(1.5, 5, 18); V(-5, -1.5, 28); V(1.5, 5, 28);
   H(28, 31, -1.5); H(28, 31, 1.5); V(-1.5, 1.5, 31);
 
+  // Safe zones: lit rooms the creature cannot enter, see into, or hear noises from.
+  // The creature treats each rectangle as a solid block (see creature.js).
+  const safeZones = [
+    { name: 'waiting room', minX: -6, maxX: 6, minZ: -5, maxZ: 5 },
+  ];
+  const inSafe = (x, z) =>
+    safeZones.some((s) => x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ);
+
   // Waiting room
   prop(-3, -3.6, 3.2, 1.0, 0.8, 0x3a3f3c);
   prop(3, 3.7, 2.4, 0.5, 0.6, 0x2c3a46);
   prop(3, -3.7, 2.4, 0.5, 0.6, 0x2c3a46);
   prop(-5.2, -4.2, 1, 1, 1, 0x4d4338);
   prop(-5.3, 4.2, 0.9, 0.9, 0.9, 0x4d4338);
-  lamp(0, 0, 0xbfd8c8, 14, 0.5);
+  // Steady light (flicker speed 0) = safe. Intensity is higher to make up for the fixed 0.82 factor.
+  lamp(0, 0, 0xbfd8c8, 17, 0);
 
   // Corridor
   lamp(12, 0, 0xa8c4b8, 9, 2.0);
@@ -129,8 +138,9 @@ export function buildWorld(scene, sound) {
 
   // Creature patrol waypoints (x, z). The creature links any two that have a clear straight
   // line between them, so keep each point at least 0.5 m away from walls and props.
+  // Points inside a safe zone are dropped by the creature automatically.
   const waypoints = [
-    // Waiting room
+    // Waiting room (safe zone, unused by the creature)
     { x: -4, z: 2 }, { x: 0, z: 3 }, { x: 0, z: 0 }, { x: -4, z: -1.5 }, { x: 0, z: -2.5 }, { x: 4.5, z: 0 },
     // Corridor (includes both doorways)
     { x: 6, z: 0 }, { x: 9, z: 0 }, { x: 12, z: 0 }, { x: 15, z: 0 }, { x: 18, z: 0 },
@@ -142,7 +152,7 @@ export function buildWorld(scene, sound) {
   box(0.4, 0.02, 0.3, new THREE.MeshStandardMaterial({ color: 0xd8d2b4, emissive: 0x3a3626 }), -3, 1.01, -3.6, { solid: false });
   interactables.push({
     pos: new THREE.Vector3(-3, 0, -3.1), label: 'Read the note',
-    use: (ctx) => ctx.toast('"The supply room door in the east is sealed. The keycard is still on the table in there. Keep your steps quiet. It hears everything."', 9000),
+    use: (ctx) => ctx.toast('"The supply room door in the east is sealed. The keycard is still on the table in there. Keep your steps quiet. It hears everything. It only comes out after dark, and it will not cross the steady light."', 11000),
   });
 
   // Keycard
@@ -184,13 +194,13 @@ export function buildWorld(scene, sound) {
       reader.mesh.material.emissive.set(0x22ff66);
       sound.blip(70, 1.2, 'sawtooth', 0.12, 40);
       ctx.noise?.({ x: 28, z: 0 }, 14);                  // the grinding door is loud
-      ctx.toast('The door grinds open. The next area arrives in phase 2.', 7000);
+      ctx.toast('The door grinds open. The next area arrives in a later phase.', 7000);
     },
   });
 
   scene.updateMatrixWorld(true);
   return {
-    colliders, solids, interactables, waypoints,
+    colliders, solids, interactables, waypoints, safeZones, inSafe,
     update(t, dt) {
       for (const f of flickers) {
         const n = Math.sin(t * 37 * f.speed) * Math.sin(t * 11.3 * f.speed);
