@@ -2,6 +2,8 @@
 
 Progress log so work can resume in any new chat. **Update this file whenever a step finishes.**
 
+## Status: code complete, UNTESTED. Waiting for a human playtest.
+
 ## Goal
 
 Add a hunting creature that reacts to sound, so the game becomes a real stealth-horror loop.
@@ -10,7 +12,7 @@ Everything else (more levels, art, saves) waits until this is playtested.
 ## Branch / PR
 
 - Working branch: `creature-ai` (from `main`, which already includes the merged review fixes).
-- PR: _not opened yet_ (update this line with the PR link once it exists).
+- PR: https://github.com/voidsgnl/escape-from-harrow/pull/2
 
 ## Design (decided)
 
@@ -37,46 +39,43 @@ Everything else (more levels, art, saves) waits until this is playtested.
 - [x] `src/creature.js` (nav graph, state machine, rig, animation)
 - [x] `src/world.js`: collider `top` height, `waypoints`, door noise
 - [x] `src/sound.js`: `onNoise` hook, `growl()`, `thud()`
-- [ ] `index.html`: `#dread`, `#dead` + `#retry`, `#dbg`
-- [ ] `src/main.js`: create creature, noise wiring, caught/retry flow, dread overlay, debug text
-- [ ] Open PR
-- [ ] **Playtest** (not done by Claude, needs a human, see below)
-
-### What `main.js` and `index.html` still need (if work stops here)
-
-`main.js`:
-1. `import { Creature } from './creature.js';` and `const creature = new Creature(scene, world, sound);` after `player` is created.
-2. `sound.onNoise = (v, crouch) => creature.hear(player.pos, crouch ? 2 : 1.5 + 9.5 * v);`
-3. Add `noise: (pos, r) => creature.hear(pos, r)` to the `ctx` object (world.js calls `ctx.noise?.()`).
-4. In `frame()`: `if (locked && !dead) { player.update(...); creature.update(dt, player); if (creature.caught) die(); }`
-5. `die()`: set `dead = true`, `document.exitPointerLock()`, show `#dead`. In the `pointerlockchange` handler hide `#start` when `locked || dead`.
-6. `#retry` click: respawn player at (-4, 0, 3) (zero velocity, full stamina, flashlight on), `creature.reset()`, hide `#dead`, `dead = false`, `lockPointer()`.
-7. Dread overlay: opacity follows `creature.state === 'chase' ? 1 - creature.dist / 14 : 0`, smoothed.
-8. `?debug`: show `creature.state`, `creature.dist`, `creature.sees` in `#dbg`.
-
-`index.html`: add `#dread` (red radial vignette, `pointer-events: none`, inside `#hud`), `#dbg` (small text, inside `#hud`, hidden by default), and a full-screen `#dead` overlay (hidden by default) with a heading and a `#retry` button styled like `#go`.
+- [x] `index.html`: `#dread`, `#dead` + `#retry`, `#dbg`
+- [x] `src/main.js`: creature, noise wiring, caught/retry flow, dread overlay, debug text
+- [x] PR opened (#2)
+- [ ] **Playtest** (needs a human, see below)
+- [ ] Fix whatever the playtest finds, then merge PR #2
 
 ## Playtest checklist (do this before more features)
 
-1. `npm install && npm run dev`, open the URL with `?debug`.
+1. `npm install && npm run dev`, open the URL with `?debug`. Check the browser console for errors first.
 2. Walk normally: does it investigate within about 6 m? Sprint: within about 11 m? Crouch: only when very close?
 3. Get seen, then run: can you escape by breaking line of sight, with flashlight off, or by outrunning it while stamina lasts?
 4. Does it ever get stuck on a wall or prop? (watch the `?debug` state stay in one place)
-5. Does Retry work every time (pointer lock comes back, creature far away)?
-6. Is it scary or just annoying? Tune the numbers in `CFG` at the top of `src/creature.js`.
+5. Does "Try again" work every time (pointer lock comes back, creature starts far away)?
+6. Does the door-opening noise pull it toward the exit?
+7. Is it scary or just annoying? Tune the numbers in `CFG` at the top of `src/creature.js`.
+
+Write results below under "Playtest notes".
+
+## Playtest notes
+
+_(empty, add findings here)_
 
 ## Known risks (untested code, check these first)
 
-- Waypoints were placed by hand and checked on paper only. If the creature walks into a wall, adjust the `waypoints` list in `world.js`.
-- Nothing has been run. Any typo will show up as a console error on first load.
-- Creature can get cornered by the 0.34 m planning radius vs 0.4 m body radius, so watch for jitter at doorways (the doorway gaps are 2.7 m wide, so this should be fine).
+- Nothing has been run or built. Any typo will show up as a console error on first load.
+- Waypoints were placed by hand and checked on paper only. If the creature walks into a wall or never reaches a room, adjust the `waypoints` list in `world.js`.
+- The creature starts at the waypoint farthest from the player spawn (in the supply room), so it may be right next to the keycard. Move the spawn if that's too harsh.
+- The creature keeps working even if the player hides the flashlight: darkness only shortens its sight range (6 m), it doesn't make you invisible.
+- Pointer lock after "Try again" depends on the browser accepting it right after exiting lock. There is a one-time retry, then the start menu comes back.
 
 ## Next after playtest
 
-- Hiding spots (lockers/under desks) so chase can be escaped by hiding.
+- Hiding spots (lockers/under desks) so a chase can be escaped by hiding.
 - First-person camera toggle test (third-person shows too much).
 - Expand level: loops to run around, more rooms.
 - PS1-style look, quality settings, FPS counter.
+- Still open from the review: add `package-lock.json` and a `LICENSE`.
 
 ## Resume notes (for a new Claude session)
 
@@ -90,4 +89,5 @@ Everything else (more levels, art, saves) waits until this is playtested.
 ## Log
 
 - 2026-11-28: Branch and TRACK.md created. Design decided (above).
-- 2026-11-28: `creature.js`, `world.js` (waypoints/collider heights/door noise) and `sound.js` (hook, growl, thud) committed. Remaining: `index.html`, `main.js`, PR.
+- 2026-11-28: `creature.js`, `world.js` (waypoints/collider heights/door noise) and `sound.js` (hook, growl, thud) committed.
+- 2026-11-28: `index.html` and `main.js` committed, PR #2 opened. Code complete, awaiting playtest.
