@@ -13,7 +13,7 @@ Everything else (more levels, art, saves) waits until this is playtested.
 
 - **Work directly on `main`** (owner's request, 2026-11-29). No more feature branches unless asked.
 - PR #1 (review fixes) and PR #2 (creature AI + this file) are both merged.
-- `package-lock.json` was added by the owner. `LICENSE` is still missing (owner must choose one).
+- `package-lock.json` was added by the owner. `LICENSE` (MIT, copyright KAKUNGA MIKE 2026) was added by Claude at the owner's request, and `package.json` declares it.
 
 ## Design (decided)
 
@@ -38,8 +38,8 @@ Everything else (more levels, art, saves) waits until this is playtested.
 - [x] Review fixes merged (PR #1)
 - [x] Creature AI merged (PR #2): `creature.js`, `world.js`, `sound.js`, `index.html`, `main.js`
 - [x] `package-lock.json` added (by owner)
+- [x] `LICENSE` (MIT) added, `license` field in `package.json`
 - [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused when writing under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Ready-to-use content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
-- [ ] `LICENSE` (owner chooses)
 - [ ] **Playtest** (needs a human, see below)
 - [ ] Fix whatever the playtest finds
 
@@ -87,3 +87,4 @@ _(empty, add findings here)_
 
 - 2026-11-28: Review fixes (PR #1) merged. Creature AI built on branch `creature-ai`, PR #2 opened.
 - 2026-11-29: PR #2 merged. Owner added `package-lock.json` and asked to work directly on `main`. Deploy workflow write refused again (token scope).
+- 2026-11-29: MIT `LICENSE` added and declared in `package.json`.
