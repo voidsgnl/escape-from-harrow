@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadCharacter } from './character.js';
 
 const WALK = 2.3, SPRINT = 4.8, CROUCH = 1.2, RADIUS = 0.35, CAM_DIST = 3.4;
 const LIGHT_INTENSITY = 70;
@@ -10,6 +11,7 @@ const _origin = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 
+// The simple box character. Used until a model loads, and as a fallback if loading fails.
 function makeRig() {
   const std = (c, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
   const jacket = std(0x2b3a44), pants = std(0x1d2126), skin = std(0xb58a72, 0.7), shoe = std(0x0e0f10);
@@ -61,6 +63,24 @@ export class Player {
 
     this.rig = makeRig();
     scene.add(this.rig.group);
+
+    // Swap in a real model from public/models/ once it has loaded.
+    //   ?char=b      use models/character-b.glb instead of character-a.glb (letters a to z)
+    //   ?char=none   keep the box character
+    //   ?flip        turn the model around if it walks backwards
+    this.model = null;
+    const params = new URLSearchParams(location.search);
+    const pick = params.get('char') ?? 'a';
+    if (/^[a-z]$/.test(pick)) {
+      loadCharacter(`models/character-${pick}.glb`, { flip: params.has('flip') })
+        .then((m) => {
+          this.model = m;
+          m.group.position.copy(this.pos);
+          scene.add(m.group);
+          this.rig.group.visible = false;
+        })
+        .catch((e) => console.warn('[player] character model failed to load, keeping the box character:', e));
+    }
 
     this.spot = new THREE.SpotLight(0xdfeee6, LIGHT_INTENSITY, 30, 0.4, 0.55, 1.6);
     this.spot.castShadow = true;
@@ -122,24 +142,33 @@ export class Player {
     const sp = Math.hypot(this.vel.x, this.vel.z);
     this.crouch += ((wantCrouch ? 1 : 0) - this.crouch) * (1 - Math.exp(-9 * dt));
 
-    // Character facing and procedural walk cycle
+    // Character facing
     if (sp > 0.2) {
       const target = Math.atan2(-this.vel.x, -this.vel.z);
       let diff = target - this.face;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       this.face += diff * (1 - Math.exp(-12 * dt));
     }
-    this.phase += sp * dt * 2.4;
-    const amp = clamp(sp / SPRINT, 0, 1) * 0.9;
-    const sw = Math.sin(this.phase) * amp;
-    const r = this.rig;
-    r.legL.rotation.x = sw;
-    r.legR.rotation.x = -sw;
-    r.armL.rotation.x = -sw;
-    r.armR.rotation.x = this.lightOn ? -1.35 : sw;
-    r.group.position.copy(this.pos);
-    r.group.rotation.y = this.face;
-    r.group.scale.y = 1 - this.crouch * 0.28;
+    this.phase += sp * dt * 2.4;   // drives footstep timing for both characters
+
+    if (this.model) {
+      // Real model: animation clips are picked from the movement state
+      this.model.update(dt, sp, sprint, wantCrouch, this.crouch);
+      this.model.group.position.copy(this.pos);
+      this.model.group.rotation.y = this.face;
+    } else {
+      // Box character: procedural walk cycle
+      const amp = clamp(sp / SPRINT, 0, 1) * 0.9;
+      const sw = Math.sin(this.phase) * amp;
+      const r = this.rig;
+      r.legL.rotation.x = sw;
+      r.legR.rotation.x = -sw;
+      r.armL.rotation.x = -sw;
+      r.armR.rotation.x = this.lightOn ? -1.35 : sw;
+      r.group.position.copy(this.pos);
+      r.group.rotation.y = this.face;
+      r.group.scale.y = 1 - this.crouch * 0.28;
+    }
 
     const s = Math.sin(this.phase);
     if (sp > 0.4 && Math.sign(s) !== Math.sign(this.lastSin)) sound.step(sp / SPRINT, wantCrouch);
