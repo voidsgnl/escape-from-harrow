@@ -17,6 +17,7 @@ const CFG = {
   hearThroughWalls: 0.65,                        // noise radius multiplier with no line of sight
   huntBias: 0.35,                                // chance a wander pick heads toward the player
   stuckTime: 1,                                  // seconds of no progress before repathing
+  zoneMargin: 0.6,                               // waypoints this close to a safe zone are dropped
 };
 const EYE = 1.3;                                 // colliders shorter than this don't block sight
 const PLAN_R = CFG.radius * 0.85;                // slightly under body radius so wall-hugging paths stay valid
@@ -48,11 +49,12 @@ function segHitsBox(ax, az, bx, bz, minX, maxX, minZ, maxZ) {
 }
 
 // True if nothing blocks the straight line. `r` fattens colliders (movement), `eye` ignores
-// colliders shorter than that height (sight).
+// colliders shorter than that height (sight). Safe zones block movement but not sight: whether
+// the creature can see into one is decided separately by the player's inSafe() state.
 function segClear(ax, az, bx, bz, colliders, r, eye) {
   for (const c of colliders) {
     if (c.active === false) continue;
-    if (eye !== undefined && c.top < eye) continue;
+    if (eye !== undefined && (c.zone || c.top < eye)) continue;
     if (segHitsBox(ax, az, bx, bz, c.minX - r, c.maxX + r, c.minZ - r, c.maxZ + r)) return false;
   }
   return true;
@@ -60,9 +62,9 @@ function segClear(ax, az, bx, bz, colliders, r, eye) {
 
 // ---- Navigation: waypoint graph + Dijkstra ----------------------------------------------
 class Nav {
-  constructor(world) {
-    this.colliders = world.colliders;
-    this.nodes = world.waypoints;
+  constructor(blockers, nodes) {
+    this.colliders = blockers;
+    this.nodes = nodes;
     const n = this.nodes.length;
     this.adj = this.nodes.map(() => []);
     for (let i = 0; i < n; i++) {
@@ -162,14 +164,45 @@ export class Creature {
   constructor(scene, world, sound) {
     this.world = world;
     this.sound = sound;
-    this.nav = new Nav(world);
+
+    // Safe zones act as invisible solid blocks for the creature: it cannot path into or walk
+    // through them. Waypoints inside (or right next to) a zone are dropped.
+    const zones = world.safeZones || [];
+    const m = CFG.zoneMargin;
+    this.blockers = [
+      ...world.colliders,
+      ...zones.map((z) => ({ minX: z.minX, maxX: z.maxX, minZ: z.minZ, maxZ: z.maxZ, top: 99, zone: true })),
+    ];
+    const nodes = world.waypoints.filter(
+      (n) => !zones.some((z) => n.x > z.minX - m && n.x < z.maxX + m && n.z > z.minZ - m && n.z < z.maxZ + m)
+    );
+    this.nav = new Nav(this.blockers, nodes);
+
     this.pos = new THREE.Vector3();
     this.rig = makeRig();
     scene.add(this.rig.group);
+    this.active = false;   // only hunts when main.js activates it (at night)
     this.reset();
   }
 
-  /** Put it back at the waypoint farthest from the player start and calm it down. */
+  /** Start hunting: appear at the waypoint farthest from `from` (usually the player). */
+  activate(from) {
+    this.active = true;
+    this.reset(from);
+  }
+
+  /** Stop hunting and disappear (dawn). */
+  deactivate() {
+    this.active = false;
+    this.state = 'wander';
+    this.path = [];
+    this.pi = 0;
+    this.sees = false;
+    this.speedNow = 0;
+    this.rig.group.visible = false;
+  }
+
+  /** Put it back at the waypoint farthest from `from` and calm it down. */
   reset(from = { x: -4, z: 3 }) {
     let best = this.nav.nodes[0], bd = -1;
     for (const n of this.nav.nodes) {
@@ -193,15 +226,16 @@ export class Creature {
     this.dist = 99;
     this.sees = false;
     this.caught = false;
-    this.rig.group.visible = true;
+    this.rig.group.visible = this.active;
   }
 
   // ---- Senses ---------------------------------------------------------------------------
   /** Called when something makes noise: footsteps, doors, and so on. */
   hear(pos, radius) {
-    if (this.caught) return;
+    if (!this.active || this.caught) return;
+    if (this.world.inSafe && this.world.inSafe(pos.x, pos.z)) return;   // the safe room muffles everything
     const d = Math.hypot(pos.x - this.pos.x, pos.z - this.pos.z);
-    const los = segClear(this.pos.x, this.pos.z, pos.x, pos.z, this.world.colliders, 0, EYE);
+    const los = segClear(this.pos.x, this.pos.z, pos.x, pos.z, this.blockers, 0, EYE);
     if (d > radius * (los ? 1 : CFG.hearThroughWalls)) return;
     if (this.state === 'chase') {
       this.last.x = pos.x; this.last.z = pos.z;
@@ -221,7 +255,7 @@ export class Creature {
       const nx = (player.pos.x - this.pos.x) / dist, nz = (player.pos.z - this.pos.z) / dist;
       if (fx * nx + fz * nz < CFG.fov) return false;
     }
-    return segClear(this.pos.x, this.pos.z, player.pos.x, player.pos.z, this.world.colliders, 0, EYE);
+    return segClear(this.pos.x, this.pos.z, player.pos.x, player.pos.z, this.blockers, 0, EYE);
   }
 
   // ---- Movement -------------------------------------------------------------------------
@@ -233,7 +267,7 @@ export class Creature {
 
   collide() {
     const p = this.pos, R = CFG.radius;
-    for (const c of this.world.colliders) {
+    for (const c of this.blockers) {
       if (c.active === false) continue;
       const cx = Math.max(c.minX, Math.min(c.maxX, p.x)), cz = Math.max(c.minZ, Math.min(c.maxZ, p.z));
       const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
@@ -303,6 +337,7 @@ export class Creature {
     const nodes = this.nav.nodes;
     const here = this.nav.nearest(this.pos.x, this.pos.z);
     let idx;
+    // Often heads for the waypoint nearest the player, so it lurks outside the safe room's door
     if (Math.random() < CFG.huntBias) idx = this.nav.nearest(player.pos.x, player.pos.z);
     else idx = Math.floor(Math.random() * nodes.length);
     if (idx === here) idx = (idx + 1 + Math.floor(Math.random() * (nodes.length - 1))) % nodes.length;
@@ -311,13 +346,15 @@ export class Creature {
 
   // ---- Per-frame update -----------------------------------------------------------------
   update(dt, player) {
-    if (this.caught) return;
+    if (!this.active || this.caught) return;
     const p = player.pos;
+    const safe = this.world.inSafe ? this.world.inSafe(p.x, p.z) : false;
     this.dist = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
-    this.sees = this.canSee(player, this.dist);
+    this.sees = !safe && this.canSee(player, this.dist);   // it can't see into the safe room
     this.speedNow = 0;
 
     if (this.sees && this.state !== 'chase') this.startChase(player);
+    if (safe && this.state === 'chase') this.enterSearch(CFG.searchTime);   // lost you at the threshold
 
     switch (this.state) {
       case 'wander':
@@ -338,7 +375,7 @@ export class Creature {
         if (this.sees) { this.last.x = p.x; this.last.z = p.z; this.loseT = 0; }
         else this.loseT += dt;
 
-        if (this.sees && segClear(this.pos.x, this.pos.z, p.x, p.z, this.world.colliders, PLAN_R)) {
+        if (this.sees && segClear(this.pos.x, this.pos.z, p.x, p.z, this.blockers, PLAN_R)) {
           this.path = [{ x: p.x, z: p.z }]; this.pi = 0;      // straight at the player
         } else {
           this.repath -= dt;
@@ -350,7 +387,7 @@ export class Creature {
         const arrived = this.follow(dt, CFG.speed.chase);
         if (!this.sees && (arrived || this.loseT > CFG.loseTime)) this.enterSearch(CFG.searchTime);
 
-        if (this.dist < CFG.catchDist) {
+        if (this.dist < CFG.catchDist && !safe) {
           this.caught = true;
           this.state = 'caught';
           this.sound.growl(1);
