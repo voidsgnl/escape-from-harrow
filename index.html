@@ -12,6 +12,8 @@
   #stamina { position: absolute; left: 24px; bottom: 24px; width: 160px; height: 4px; background: rgba(255,255,255,.12); }
   #stamina i { display: block; height: 100%; width: 100%; background: #9fc7b3; transition: opacity .3s; }
   #inv { position: absolute; right: 24px; bottom: 22px; font-size: 14px; opacity: .8; }
+  #clock { position: absolute; right: 24px; top: 20px; font-size: 14px; letter-spacing: .06em; opacity: .8; text-shadow: 0 0 8px #000; transition: color .6s; }
+  #clock.warn { color: #e0907f; }
   #prompt { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); font-size: 16px; opacity: 0; transition: opacity .15s; text-shadow: 0 0 8px #000; }
   #toast { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); width: min(560px, 88vw); text-align: center; font-size: 17px; line-height: 1.5; opacity: 0; transition: opacity .6s; text-shadow: 0 0 10px #000; }
   #dread { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, rgba(150,0,0,.6) 100%); }
@@ -30,6 +32,7 @@
 <div id="hud">
   <div id="dread"></div>
   <div id="dot"></div>
+  <div id="clock"></div>
   <div id="stamina"><i></i></div>
   <div id="inv"></div>
   <div id="prompt"></div>
@@ -38,9 +41,9 @@
 </div>
 <div id="start">
   <h1>Escape from Harrow</h1>
-  <p>You wake up in the east wing of a closed hospital. Find a way out. Whatever else is in here, you can't fight it.</p>
-  <p>It hears footsteps. Walking is quieter than sprinting, and crouching is quieter still. Your flashlight helps you see, and helps it see you.</p>
-  <p>WASD move &nbsp; Mouse look &nbsp; Shift sprint &nbsp; C crouch &nbsp; F flashlight &nbsp; E interact</p>
+  <p>You wake up in the east wing of a closed hospital. There is no way out yet. By day you can look around. When the light fades, something comes out of the dark.</p>
+  <p>It hears footsteps. Walking is quieter than sprinting, and crouching is quieter still. Your flashlight helps you see, and helps it see you. It will not cross the steady light of the waiting room.</p>
+  <p>WASD move &nbsp; Mouse look &nbsp; Shift sprint &nbsp; C crouch &nbsp; F flashlight &nbsp; E interact &nbsp; Z wait for dawn (in the waiting room)</p>
   <button id="go">Start</button>
 </div>
 <div id="dead">
