@@ -5,7 +5,7 @@ Progress log so work can resume in any new chat. **Update this file whenever a s
 ## Status
 
 - Phases 1 to 3 are all in `main`. Phases 2 and 3 are code complete but **untested** (nobody has run them yet).
-- Player character upgrade: the loader is written and uses the owner's Kenney-style `character-*.glb` models. **Untested**, and the clip names are unknown until someone opens the console.
+- Player character upgrade: the loader is written and uses the owner's Kenney-style `character-*.glb` models (CC0, confirmed by the owner). **Untested**, and the clip names are unknown until someone opens the console.
 - **Next step for a human: run the game** (checklists below). Next phase after that: Phase 4 (lamp fuel).
 
 ## Vision
@@ -39,7 +39,7 @@ Rule of thumb: **playtest after every phase** before starting the next. Keep eac
 
 ## Player model (done, needs verification)
 
-- Owner added 18 characters `public/models/character-a.glb` to `character-r.glb` plus `public/models/Textures/` (looks like Kenney's blocky character pack; license to be confirmed in `CREDITS.md`).
+- Owner added 18 characters `public/models/character-a.glb` to `character-r.glb` plus `public/models/Textures/` (looks like Kenney's blocky character pack; owner confirmed the license is CC0, recorded in `CREDITS.md`).
 - `src/character.js`: `loadCharacter(url, { flip })` loads the GLB with `GLTFLoader`, rescales to 1.75 m, stands it on the floor, matches clips by name (`idle`, `walk`, `sprint|run`, `crouch`), crossfades, scales walk/run playback with speed, squashes slightly if there is no crouch clip. Logs the clip names as `[character] ... animations: [...]`.
 - `src/player.js`: loads `character-a.glb` by default. `?char=b` picks another letter, `?char=none` keeps the old box character, `?flip` turns the model around. The box character is shown until the model loads and stays if loading fails.
 - **Not done / unknown:** the real clip names (check the console), whether the model faces the right way (`?flip`), whether the flashlight should attach to a hand bone (currently still at the shoulder), whether these blocky characters look human enough for the owner. Note these pack characters are blocky by design.
@@ -67,7 +67,7 @@ Rule of thumb: **playtest after every phase** before starting the next. Keep eac
 - [x] Phase 3 code: `daynight.js`, safe zones, creature active flag, clock HUD, README
 - [x] `public/models/` with 18 characters (owner), `CREDITS.md`
 - [x] Character loader (`src/character.js`) and player integration
-- [ ] Owner confirms the character pack's license in `CREDITS.md`
+- [x] Character models confirmed CC0 by the owner
 - [ ] Verify the model in the browser: faces forward, animates, console shows the clip names
 - [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
 - [ ] **Playtest phases 2 and 3** (needs a human)
@@ -127,3 +127,4 @@ _(empty, add findings here)_
 - 2026-11-29: PR #2 merged. `package-lock.json` added by owner. MIT `LICENSE` added. Owner chose a *FROM*-like feel (night danger, light protects). Phases documented.
 - 2026-11-29: Phase 3 built directly on `main`: `daynight.js`, safe zones, creature active flag, clock HUD, Z to wait for dawn, README updated. Awaiting playtest.
 - 2026-11-29: Owner added 18 character GLBs + Textures. Wrote `src/character.js` and wired it into `player.js` (`?char`, `?flip`, `?char=none`). Updated `CREDITS.md` and the models README. Awaiting first run.
+- 2026-11-29: Owner confirmed the character models are CC0. `CREDITS.md` updated.
