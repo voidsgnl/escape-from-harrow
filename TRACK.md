@@ -4,8 +4,8 @@ Progress log so work can resume in any new chat. **Update this file whenever a s
 
 ## Status
 
-- Phases 1 and 2 are merged into `main` but **untested** (nobody has run the creature yet).
-- **Phase 3 (day/night + safe room) is in progress.**
+- Phases 1 to 3 are all in `main`. Phases 2 and 3 are code complete but **untested** (nobody has run them yet).
+- **Next step for a human: playtest** (checklists below). Next phase after that: Phase 4 (lamp fuel).
 
 ## Vision
 
@@ -27,7 +27,7 @@ A place you can't leave. By day you scavenge; when the light fades something com
 | --- | --- | --- | --- | --- |
 | 1 | Vertical slice | Third-person controller, flashlight, post-processing, procedural audio, note -> keycard -> door | Playable in browser | **Done** |
 | 2 | Creature AI | A hunter that reacts to sound and sight, caught/retry flow, `?debug` readout | Playtested and tuned | Merged, **untested** |
-| 3 | Day/night + safe room | Day, dusk, night, dawn cycle. Creature only active at night. Waiting room is a safe zone. | A full day cycle plays; creature can't enter the safe room; Z skips the night | **In progress** |
+| 3 | Day/night + safe room | Day, dusk, night, dawn cycle. Creature only active at night. Waiting room is a safe zone. | A full day cycle plays; creature can't enter the safe room; Z skips the night | Code complete, **untested** |
 | 4 | Lamp fuel | Lamps need fuel gathered by day, so you must plan for the night | Safe room goes dark if fuel runs out; fuel is found/used | Planned |
 | 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | Planned |
 | 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. | A knock/voice event that can kill you if you open | Planned |
@@ -36,39 +36,35 @@ A place you can't leave. By day you scavenge; when the light fades something com
 
 Rule of thumb: **playtest after every phase** before starting the next. Keep each phase small enough to finish in a weekend.
 
-## Phase 3 design (decided)
+## Phase 3 design (implemented)
 
 | Thing | Rule |
 | --- | --- |
 | Cycle | day 120 s, dusk 40 s, night 75 s, dawn 15 s (tunable at the top of `src/daynight.js`). Time only runs while playing (not paused, not dead). |
-| Creature | Only active at **night**. It appears at the waypoint farthest from the player when night starts, and vanishes at dawn. |
-| Safe room | The waiting room (`safeZones` in `src/world.js`). The creature can't path into it, see into it, hear noises inside it, or catch you inside. If it is chasing you when you step in, it gives up and searches. |
+| Creature | Only active at **night**. It appears at the waypoint farthest from the player when night starts, and vanishes at dawn (`creature.activate()` / `deactivate()`). |
+| Safe room | The waiting room (`safeZones` in `src/world.js`, checked with `world.inSafe(x, z)`). The creature treats it as a solid block (can't path into it), can't see into it, ignores noises made inside it, and can't catch you inside. If it is chasing you when you step in, it gives up and searches. It lurks at the doorway. |
 | Readable rule | The safe room's lamp does not flicker (steady light = safe). Every other lamp still flickers. |
-| Sleep | Press **Z** inside the safe room at night to skip to dawn. |
-| Dusk | Siren (three blips) and a toast warning to get back to the safe room. |
-| Visuals | Ambient light colour/intensity and fog follow a `darkness` value (0 day, 1 night). Only intensity/colour change, never the number of lights (avoids shader recompile hitches). |
-| HUD | Clock at the top right: `Day N · Phase m:ss`. |
+| Sleep | Press **Z** inside the safe room at night to skip to dawn. A prompt shows when available. |
+| Dusk | Siren (three blips) and a toast warning to get back to the safe room. Clock turns red at dusk and night. |
+| Visuals | Ambient light colour/intensity and fog follow `dn.darkness` (0 day, 1 night) in `applyDarkness()` in `src/main.js`. Only intensity/colour change, never the number of lights (avoids shader recompile hitches). |
+| HUD | Clock at the top right: `Day N · Phase m:ss`. `?debug` also shows phase, whether you're safe, and creature state. |
+| Death | "Try again" respawns you in the waiting room; the creature is moved far away but keeps its active/dormant state; the clock keeps its phase. |
 
 ## Checklist
 
-- [x] Review fixes merged (PR #1)
-- [x] Creature AI merged (PR #2)
+- [x] Review fixes merged (PR #1), creature AI merged (PR #2)
 - [x] `package-lock.json` (owner), MIT `LICENSE`
-- [x] TRACK.md phases documented
-- [ ] `src/daynight.js`
-- [ ] `src/world.js`: `safeZones`, `inSafe()`, steady safe-room lamp
-- [ ] `src/creature.js`: `active` flag, `activate()/deactivate()`, safe-zone rules
-- [ ] `index.html`: `#clock`
-- [ ] `src/main.js`: wire the cycle, visuals, siren, Z to sleep, HUD
-- [ ] README status updated
+- [x] Phases documented
+- [x] Phase 3: `src/daynight.js`, `world.js` safe zones, `creature.js` active flag and safe-zone rules, `index.html` clock, `main.js` wiring, README
 - [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
 - [ ] **Playtest phases 2 and 3** (needs a human)
+- [ ] Fix whatever the playtest finds, then start Phase 4
 
 ## Playtest checklist
 
 Phase 2 (creature):
 1. `npm install && npm run dev`, open the URL with `?debug`. Check the browser console for errors first.
-2. Walk normally: does it investigate within about 6 m? Sprint: within about 11 m? Crouch: only when very close?
+2. Walk normally: does it investigate within about 6 m? Sprint: within about 11 m? Crouch: only when very close? (The creature is dormant until night, so use Z-less testing: wait for night, or temporarily set `day`/`dusk` to a few seconds in `src/daynight.js`.)
 3. Get seen, then run: can you escape by breaking line of sight, flashlight off, or outrunning it while stamina lasts?
 4. Does it ever get stuck on a wall or prop?
 5. Does "Try again" work every time?
@@ -90,7 +86,9 @@ _(empty, add findings here)_
 
 - Nothing has been run or built. Any typo will show up as a console error on first load.
 - Waypoints were placed by hand. If the creature walks into a wall or never reaches a room, adjust `waypoints` in `src/world.js`.
-- Daytime ambient light is a guess (colour `0x8ea39d`). Tune it in `src/main.js` (`applyDarkness`) if the day looks flat or too bright.
+- Daytime ambient light is a guess (colour `0x8ea39d`, intensity 1.5). Tune it in `applyDarkness()` if the day looks flat or too bright.
+- If the player is far inside the safe room with the creature spawning at the farthest waypoint, the first night may feel empty. The creature's `huntBias` makes it drift toward the door.
+- The dusk siren uses `setTimeout`, so pausing during the siren can leave a late tone.
 - Pointer lock after "Try again" depends on the browser accepting it right after exiting lock. There is a one-time retry, then the start menu comes back.
 
 ## Resume notes (for a new Claude session)
@@ -105,4 +103,5 @@ _(empty, add findings here)_
 ## Log
 
 - 2026-11-28: Review fixes (PR #1) merged. Creature AI built, PR #2 opened.
-- 2026-11-29: PR #2 merged. `package-lock.json` added by owner. MIT `LICENSE` added. Owner chose a *FROM*-like feel (night danger, light protects). Phases documented. Phase 3 started.
+- 2026-11-29: PR #2 merged. `package-lock.json` added by owner. MIT `LICENSE` added. Owner chose a *FROM*-like feel (night danger, light protects). Phases documented.
+- 2026-11-29: Phase 3 built directly on `main`: `daynight.js`, safe zones, creature active flag, clock HUD, Z to wait for dawn, README updated. Awaiting playtest.
