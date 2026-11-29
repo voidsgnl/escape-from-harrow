@@ -4,13 +4,9 @@ Third-party assets used in Escape from Harrow. The game's own code is under the 
 
 Add one line per asset when you add it, even for CC0 files (it's good practice and makes it easy to check later).
 
-| Asset | File | Author / source | License |
+| Asset | Files | Author / source | License |
 | --- | --- | --- | --- |
-| _(none yet)_ | | | |
-
-Example row:
-
-| Player character | `public/models/player.glb` | Quaternius, quaternius.com | CC0 |
+| Character models (a to r) and textures | `public/models/character-*.glb`, `public/models/Textures/` | Believed to be Kenney's character pack (kenney.nl). **Owner: please confirm the pack name and that its license file says CC0.** | CC0 (to be confirmed) |
 
 ## Built with
 
