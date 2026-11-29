@@ -2,17 +2,18 @@
 
 Progress log so work can resume in any new chat. **Update this file whenever a step finishes.**
 
-## Status: code complete, UNTESTED. Waiting for a human playtest.
+## Status: creature merged into `main`, still UNTESTED. Waiting for a human playtest.
 
 ## Goal
 
 Add a hunting creature that reacts to sound, so the game becomes a real stealth-horror loop.
 Everything else (more levels, art, saves) waits until this is playtested.
 
-## Branch / PR
+## Workflow
 
-- Working branch: `creature-ai` (from `main`, which already includes the merged review fixes).
-- PR: https://github.com/voidsgnl/escape-from-harrow/pull/2
+- **Work directly on `main`** (owner's request, 2026-11-29). No more feature branches unless asked.
+- PR #1 (review fixes) and PR #2 (creature AI + this file) are both merged.
+- `package-lock.json` was added by the owner. `LICENSE` is still missing (owner must choose one).
 
 ## Design (decided)
 
@@ -34,16 +35,13 @@ Everything else (more levels, art, saves) waits until this is playtested.
 
 ## Checklist
 
-- [x] Branch `creature-ai` created
-- [x] TRACK.md created
-- [x] `src/creature.js` (nav graph, state machine, rig, animation)
-- [x] `src/world.js`: collider `top` height, `waypoints`, door noise
-- [x] `src/sound.js`: `onNoise` hook, `growl()`, `thud()`
-- [x] `index.html`: `#dread`, `#dead` + `#retry`, `#dbg`
-- [x] `src/main.js`: creature, noise wiring, caught/retry flow, dread overlay, debug text
-- [x] PR opened (#2)
+- [x] Review fixes merged (PR #1)
+- [x] Creature AI merged (PR #2): `creature.js`, `world.js`, `sound.js`, `index.html`, `main.js`
+- [x] `package-lock.json` added (by owner)
+- [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused when writing under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Ready-to-use content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
+- [ ] `LICENSE` (owner chooses)
 - [ ] **Playtest** (needs a human, see below)
-- [ ] Fix whatever the playtest finds, then merge PR #2
+- [ ] Fix whatever the playtest finds
 
 ## Playtest checklist (do this before more features)
 
@@ -66,7 +64,7 @@ _(empty, add findings here)_
 - Nothing has been run or built. Any typo will show up as a console error on first load.
 - Waypoints were placed by hand and checked on paper only. If the creature walks into a wall or never reaches a room, adjust the `waypoints` list in `world.js`.
 - The creature starts at the waypoint farthest from the player spawn (in the supply room), so it may be right next to the keycard. Move the spawn if that's too harsh.
-- The creature keeps working even if the player hides the flashlight: darkness only shortens its sight range (6 m), it doesn't make you invisible.
+- Darkness only shortens its sight range (6 m), it doesn't make you invisible.
 - Pointer lock after "Try again" depends on the browser accepting it right after exiting lock. There is a one-time retry, then the start menu comes back.
 
 ## Next after playtest
@@ -75,19 +73,17 @@ _(empty, add findings here)_
 - First-person camera toggle test (third-person shows too much).
 - Expand level: loops to run around, more rooms.
 - PS1-style look, quality settings, FPS counter.
-- Still open from the review: add `package-lock.json` and a `LICENSE`.
 
 ## Resume notes (for a new Claude session)
 
 - Repo: `voidsgnl/escape-from-harrow`. Read this file, then `src/creature.js`.
-- The GitHub token **cannot create files under `.github/workflows`** (missing `workflow` scope). Don't try.
+- Commit directly to `main`.
+- The GitHub token **cannot create files under `.github/workflows`** (missing `workflow` scope). Don't retry; ask the owner.
 - `push_files` failed in earlier sessions. Use `create_or_update_file` **one file at a time**, passing the current `sha` when updating.
-- `create_branch` from a non-default branch failed once; creating from `main` worked.
 - Network is off in the Claude sandbox, so nothing here has been run or built. Everything is untested until a human runs it.
 - Conventions: Three.js ^0.170, Vite, plain JS modules, no framework. Player forward vector is `(-sin(face), -cos(face))`.
 
 ## Log
 
-- 2026-11-28: Branch and TRACK.md created. Design decided (above).
-- 2026-11-28: `creature.js`, `world.js` (waypoints/collider heights/door noise) and `sound.js` (hook, growl, thud) committed.
-- 2026-11-28: `index.html` and `main.js` committed, PR #2 opened. Code complete, awaiting playtest.
+- 2026-11-28: Review fixes (PR #1) merged. Creature AI built on branch `creature-ai`, PR #2 opened.
+- 2026-11-29: PR #2 merged. Owner added `package-lock.json` and asked to work directly on `main`. Deploy workflow write refused again (token scope).
