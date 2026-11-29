@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildWorld } from './world.js';
 import { Player } from './player.js';
+import { Creature } from './creature.js';
 import { Sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,6 +34,10 @@ const sound = new Sound();
 const world = buildWorld(scene, sound);
 scene.updateMatrixWorld(true);
 const player = new Player(scene, camera, world);
+const creature = new Creature(scene, world, sound);
+
+// The creature hears every footstep: crouching is quiet, walking is moderate, sprinting is loud.
+sound.onNoise = (v, crouch) => creature.hear(player.pos, crouch ? 2 : 1.5 + 9.5 * v);
 
 // Post-processing: bloom, cold grade, vignette, chromatic fringe, film grain
 const grade = new ShaderPass({
@@ -79,6 +84,7 @@ addEventListener('resize', () => {
 // Input
 const input = { keys: new Set(), mx: 0, my: 0 };
 let locked = false;
+let dead = false;
 addEventListener('keydown', (e) => {
   if (!locked || e.repeat) return;
   input.keys.add(e.code);
@@ -104,16 +110,48 @@ $('go').addEventListener('click', () => {
   lockPointer();
 });
 document.addEventListener('pointerlockerror', () => {
-  if (lockRetried) return;
+  if (lockRetried) {
+    // Second failure: show the menu again so the player is never left on a blank screen
+    $('start').style.display = dead ? 'none' : 'flex';
+    if (dead) $('dead').style.display = 'flex';
+    return;
+  }
   lockRetried = true;
   setTimeout(lockPointer, 1100);
 });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
-  $('start').style.display = locked ? 'none' : 'flex';
+  $('start').style.display = locked || dead ? 'none' : 'flex';
   $('go').textContent = 'Resume';
   if (locked) sound.resume();
   else { input.keys.clear(); sound.pause(); }
+});
+
+// Getting caught: show the overlay, then respawn on "Try again". World progress is kept.
+function die() {
+  dead = true;
+  document.exitPointerLock();
+  $('dead').style.display = 'flex';
+}
+function resetRun() {
+  player.pos.set(-4, 0, 3);
+  player.vel.set(0, 0, 0);
+  player.yaw = -0.5;
+  player.pitch = 0.18;
+  player.stamina = 1;
+  player.tired = false;
+  player.crouch = 0;
+  if (!player.lightOn) player.toggleLight();
+  creature.reset();
+  dreadLevel = 0;
+}
+$('retry').addEventListener('click', () => {
+  resetRun();
+  dead = false;
+  $('dead').style.display = 'none';
+  lockRetried = false;
+  sound.start();
+  lockPointer();
 });
 
 // HUD helpers
@@ -130,19 +168,27 @@ const ctx = {
   toast,
   has: (k) => inventory.has(k),
   give: (k) => { inventory.add(k); $('inv').textContent = [...inventory].map((i) => `[${i}]`).join(' '); },
+  noise: (pos, radius) => creature.hear(pos, radius),
 };
 
 let nearest = null;
 function interact() { if (nearest) nearest.use(ctx, nearest); }
+
+// Open the page with ?debug to see what the creature is doing
+const dbg = location.search.includes('debug') ? $('dbg') : null;
+if (dbg) dbg.style.display = 'block';
+let dreadLevel = 0;
 
 // Main loop
 const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
-  if (locked) {
+  if (locked && !dead) {
     player.update(dt, input, sound);
     input.mx = input.my = 0;
+    creature.update(dt, player);
+    if (creature.caught) die();
   }
   world.update(t, dt);
 
@@ -160,6 +206,17 @@ function frame() {
   const bar = $('stamina').firstElementChild;
   bar.style.width = `${player.stamina * 100}%`;
   bar.style.opacity = player.stamina > 0.98 ? 0.25 : 0.9;
+
+  // Red screen edges while it is hunting you, stronger the closer it is
+  const threat = creature.state === 'chase' ? Math.max(0, 1 - creature.dist / 14) : 0;
+  dreadLevel += (threat - dreadLevel) * Math.min(1, dt * 4);
+  $('dread').style.opacity = dreadLevel.toFixed(2);
+
+  if (dbg) {
+    dbg.textContent =
+      `creature: ${creature.state}\ndistance: ${creature.dist.toFixed(1)} m\nsees you: ${creature.sees}\n` +
+      `pos: ${creature.pos.x.toFixed(1)}, ${creature.pos.z.toFixed(1)}`;
+  }
 
   grade.uniforms.time.value = t % 100;
   composer.render();

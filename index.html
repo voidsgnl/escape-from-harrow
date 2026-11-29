@@ -14,26 +14,39 @@
   #inv { position: absolute; right: 24px; bottom: 22px; font-size: 14px; opacity: .8; }
   #prompt { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); font-size: 16px; opacity: 0; transition: opacity .15s; text-shadow: 0 0 8px #000; }
   #toast { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); width: min(560px, 88vw); text-align: center; font-size: 17px; line-height: 1.5; opacity: 0; transition: opacity .6s; text-shadow: 0 0 10px #000; }
-  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(2,5,6,.86); text-align: center; padding: 24px; }
-  #start h1 { margin: 0; font-size: clamp(32px, 7vw, 64px); font-weight: 400; letter-spacing: .08em; }
-  #start p { margin: 0; max-width: 460px; line-height: 1.6; opacity: .75; }
-  #go { cursor: pointer; font: inherit; font-size: 18px; color: #cfe3d8; background: none; border: 1px solid #5f7a6e; padding: 12px 32px; }
+  #dread { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, rgba(150,0,0,.6) 100%); }
+  #dbg { position: absolute; left: 12px; top: 10px; font-size: 12px; opacity: .75; display: none; white-space: pre; }
+  #start, #dead { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(2,5,6,.86); text-align: center; padding: 24px; }
+  #dead { display: none; background: rgba(20,0,0,.92); color: #e0b4ae; }
+  #start h1, #dead h1 { margin: 0; font-size: clamp(32px, 7vw, 64px); font-weight: 400; letter-spacing: .08em; }
+  #start p, #dead p { margin: 0; max-width: 460px; line-height: 1.6; opacity: .75; }
+  #go, #retry { cursor: pointer; font: inherit; font-size: 18px; color: #cfe3d8; background: none; border: 1px solid #5f7a6e; padding: 12px 32px; }
+  #retry { color: #e0b4ae; border-color: #7a3f38; }
   #go:hover, #go:focus-visible { background: #1b2a24; outline: none; }
+  #retry:hover, #retry:focus-visible { background: #2a1210; outline: none; }
 </style>
 </head>
 <body>
 <div id="hud">
+  <div id="dread"></div>
   <div id="dot"></div>
   <div id="stamina"><i></i></div>
   <div id="inv"></div>
   <div id="prompt"></div>
   <div id="toast"></div>
+  <div id="dbg"></div>
 </div>
 <div id="start">
   <h1>Escape from Harrow</h1>
   <p>You wake up in the east wing of a closed hospital. Find a way out. Whatever else is in here, you can't fight it.</p>
+  <p>It hears footsteps. Walking is quieter than sprinting, and crouching is quieter still. Your flashlight helps you see, and helps it see you.</p>
   <p>WASD move &nbsp; Mouse look &nbsp; Shift sprint &nbsp; C crouch &nbsp; F flashlight &nbsp; E interact</p>
   <button id="go">Start</button>
+</div>
+<div id="dead">
+  <h1>It found you.</h1>
+  <p>Your progress is kept. Try again, and make less noise.</p>
+  <button id="retry">Try again</button>
 </div>
 <script type="module" src="/src/main.js"></script>
 </body>

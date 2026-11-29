@@ -1,6 +1,11 @@
 // Procedural audio, so the game needs no audio files yet.
 export class Sound {
-  constructor() { this.ctx = null; }
+  constructor() {
+    this.ctx = null;
+    // Set by main.js: called on every player footstep as (speedRatio, crouching) so the
+    // creature can hear it. Fires even if audio hasn't started.
+    this.onNoise = null;
+  }
 
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -35,6 +40,7 @@ export class Sound {
   resume() { if (this.ctx) this.ctx.resume(); }
 
   step(v, crouch) {
+    if (this.onNoise) this.onNoise(v, crouch);
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;
     const s = c.createBufferSource();
@@ -48,6 +54,46 @@ export class Sound {
     s.connect(f).connect(g).connect(this.master);
     s.start(t);
     s.stop(t + 0.15);
+  }
+
+  /** Heavy footstep of the creature. `vol` is 0..1 and should fall off with distance. */
+  thud(vol = 1) {
+    if (!this.ctx || !this.noise) return;
+    const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource();
+    s.buffer = this.noise;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 140;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.55 * vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    s.connect(f).connect(g).connect(this.master);
+    s.start(t);
+    s.stop(t + 0.25);
+  }
+
+  /** Low snarl, played when the creature spots you or catches you. */
+  growl(vol = 1) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 320;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.28 * vol, t + 0.15);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+    lp.connect(g).connect(this.master);
+    [55, 58.5].forEach((f) => {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 1.4);
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + 1.55);
+    });
   }
 
   blip(freq, dur = 0.2, type = 'sine', vol = 0.12, glideTo = freq) {
