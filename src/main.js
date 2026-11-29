@@ -7,6 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildWorld } from './world.js';
 import { Player } from './player.js';
 import { Creature } from './creature.js';
+import { DayNight } from './daynight.js';
 import { Sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,7 +27,8 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x030507);
 scene.fog = new THREE.FogExp2(0x040608, 0.05);
-scene.add(new THREE.AmbientLight(0x1a2a33, 0.9));
+const ambient = new THREE.AmbientLight(0x1a2a33, 0.9);
+scene.add(ambient);
 
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 80);
 
@@ -34,10 +36,46 @@ const sound = new Sound();
 const world = buildWorld(scene, sound);
 scene.updateMatrixWorld(true);
 const player = new Player(scene, camera, world);
-const creature = new Creature(scene, world, sound);
+const creature = new Creature(scene, world, sound);   // dormant until night
+const dn = new DayNight();
 
 // The creature hears every footstep: crouching is quiet, walking is moderate, sprinting is loud.
 sound.onNoise = (v, crouch) => creature.hear(player.pos, crouch ? 2 : 1.5 + 9.5 * v);
+
+// ---- Day / night look -------------------------------------------------------------------
+// darkness: 0 = daylight, 1 = full night. Only colours and intensities change here, never the
+// number of lights (adding/removing lights makes three.js recompile every lit material).
+const DAY_AMBIENT = new THREE.Color(0x8ea39d), NIGHT_AMBIENT = new THREE.Color(0x1a2a33);
+const DAY_FOG = new THREE.Color(0x35454b), NIGHT_FOG = new THREE.Color(0x040608);
+function applyDarkness(d) {
+  ambient.color.copy(DAY_AMBIENT).lerp(NIGHT_AMBIENT, d);
+  ambient.intensity = 1.5 - 0.6 * d;
+  scene.fog.color.copy(DAY_FOG).lerp(NIGHT_FOG, d);
+  scene.fog.density = 0.022 + 0.028 * d;
+  scene.background.copy(scene.fog.color);
+}
+applyDarkness(0);
+
+// Three slow tones: the dusk warning
+function siren() {
+  [0, 1.6, 3.2].forEach((s) => setTimeout(() => sound.blip(300, 1.4, 'triangle', 0.12, 440), s * 1000));
+}
+
+dn.onPhase = (phase, day) => {
+  if (phase === 'dusk') {
+    toast('The light is fading. Get back to the waiting room.', 7000);
+    siren();
+  } else if (phase === 'night') {
+    creature.activate(player.pos);
+    sound.growl(0.35);
+    toast('Night. Stay in the light.', 6000);
+  } else if (phase === 'dawn') {
+    creature.deactivate();
+    toast('Dawn. It has gone back into the dark, for now.', 6000);
+  } else if (phase === 'day') {
+    toast(`Day ${day}. Use the light while you have it.`, 5000);
+  }
+};
 
 // Post-processing: bloom, cold grade, vignette, chromatic fringe, film grain
 const grade = new ShaderPass({
@@ -90,6 +128,7 @@ addEventListener('keydown', (e) => {
   input.keys.add(e.code);
   if (e.code === 'KeyF') player.toggleLight();
   if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyZ') waitForDawn();
 });
 addEventListener('keyup', (e) => input.keys.delete(e.code));
 addEventListener('mousemove', (e) => {
@@ -97,6 +136,11 @@ addEventListener('mousemove', (e) => {
   input.mx += e.movementX;
   input.my += e.movementY;
 });
+
+// Sit out the night, but only inside the safe room
+function waitForDawn() {
+  if (dn.phase === 'night' && world.inSafe(player.pos.x, player.pos.z)) dn.skipToDawn();
+}
 
 // Browsers refuse a new pointer lock for about a second after Esc, so retry once if it fails.
 let lockRetried = false;
@@ -142,7 +186,7 @@ function resetRun() {
   player.tired = false;
   player.crouch = 0;
   if (!player.lightOn) player.toggleLight();
-  creature.reset();
+  creature.reset();   // keeps its active/dormant state, moves it far from the spawn
   dreadLevel = 0;
 }
 $('retry').addEventListener('click', () => {
@@ -179,18 +223,24 @@ const dbg = location.search.includes('debug') ? $('dbg') : null;
 if (dbg) dbg.style.display = 'block';
 let dreadLevel = 0;
 
+const PHASE_LABEL = { day: 'Daylight', dusk: 'Dusk', night: 'Night', dawn: 'Dawn' };
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+let lastClock = '';
+
 // Main loop
 const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
   if (locked && !dead) {
+    dn.update(dt);                       // time only passes while you are playing
     player.update(dt, input, sound);
     input.mx = input.my = 0;
     creature.update(dt, player);
     if (creature.caught) die();
   }
   world.update(t, dt);
+  applyDarkness(dn.darkness);
 
   nearest = null;
   let best = 1.9;
@@ -199,9 +249,19 @@ function frame() {
     const d = Math.hypot(it.pos.x - player.pos.x, it.pos.z - player.pos.z);
     if (d < best) { best = d; nearest = it; }
   }
+  let promptText = nearest ? `E  ${nearest.label}` : '';
+  if (!promptText && dn.phase === 'night' && world.inSafe(player.pos.x, player.pos.z)) promptText = 'Z  Wait for dawn';
   const prompt = $('prompt');
-  prompt.textContent = nearest ? `E  ${nearest.label}` : '';
-  prompt.style.opacity = nearest ? 1 : 0;
+  prompt.textContent = promptText;
+  prompt.style.opacity = promptText ? 1 : 0;
+
+  const clockText = `Day ${dn.dayCount}  ·  ${PHASE_LABEL[dn.phase]}  ${fmt(dn.remaining)}`;
+  if (clockText !== lastClock) {
+    lastClock = clockText;
+    const el = $('clock');
+    el.textContent = clockText;
+    el.classList.toggle('warn', dn.phase === 'dusk' || dn.phase === 'night');
+  }
 
   const bar = $('stamina').firstElementChild;
   bar.style.width = `${player.stamina * 100}%`;
@@ -214,7 +274,8 @@ function frame() {
 
   if (dbg) {
     dbg.textContent =
-      `creature: ${creature.state}\ndistance: ${creature.dist.toFixed(1)} m\nsees you: ${creature.sees}\n` +
+      `phase: ${dn.phase} (${fmt(dn.remaining)})  safe: ${world.inSafe(player.pos.x, player.pos.z)}\n` +
+      `creature: ${creature.active ? creature.state : 'dormant'}\ndistance: ${creature.dist.toFixed(1)} m\nsees you: ${creature.sees}\n` +
       `pos: ${creature.pos.x.toFixed(1)}, ${creature.pos.z.toFixed(1)}`;
   }
 
@@ -223,4 +284,4 @@ function frame() {
   requestAnimationFrame(frame);
 }
 frame();
-toast('You wake on a cold floor. The lights are barely working. Find a way out.', 6000);
+toast('You wake on a cold floor. The lights are barely working. Find a way out before dark.', 6500);
