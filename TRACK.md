@@ -6,6 +6,7 @@ Progress log so work can resume in any new chat. **Update this file whenever a s
 
 - Phases 1 to 4 are all in `main`. Phases 2, 3 and 4 are code complete but **untested** (nobody has run them yet).
 - Player character: loader written, uses the owner's `character-*.glb` models (CC0). **Untested**, clip names unknown until someone opens the console.
+- Daylight look was reworked after the owner said day did not look like daylight (see "Day and night look"). **Needs another look in the browser.**
 - **Next step for a human: run the game** (checklists below). Stacking more untested phases is risky, so the next phase (5, the town outside) should wait for a playtest.
 
 ## Vision
@@ -37,6 +38,24 @@ A place you can't leave. By day you scavenge; when the light fades something com
 
 Rule of thumb: **playtest after every phase** before starting the next. Keep each phase small enough to finish in a weekend.
 
+## Day and night look (reworked 2026-11-30)
+
+Problem reported by the owner: the "daylight" did not look like daylight. Cause: three.js divides light by pi and multiplies by the surface colour, and the walls/floors are dark grey, so the first day ambient value (1.5) was almost as dark as night. The night grade (cold tint, desaturation, heavy vignette, grain) was also applied by day.
+
+Now in `applyDarkness(d)` in `src/main.js` (`d` = 0 day, 1 night):
+
+| Thing | Day | Night |
+| --- | --- | --- |
+| Ambient light | colour `0xc8d4d0`, intensity 6.0 | colour `0x1a2a33`, intensity 0.9 |
+| Sky light (`HemisphereLight`) | intensity 4.0 | 0 |
+| Sun (`DirectionalLight`, no shadows) | intensity 6.0, warm `0xfff0d4` | 0 |
+| Exposure | 1.7 | 1.15 |
+| Bloom | strength 0.12, threshold 1.4 | strength 0.35, threshold 0.85 |
+| Fog | colour `0xa9b8ba`, density 0.012 | colour `0x040608`, density 0.05 |
+| Grade shader (`dark` uniform) | warm, slightly saturated, light vignette, little grain | cold, desaturated, heavy vignette, more grain |
+
+All three scene lights always exist (never add or remove a light at runtime, only change intensity). If day still looks too dark or too washed out, tune the numbers above. The ceiling material in `src/world.js` is very dark (`0x1b2022`) and will still look dark by day; lighten it if that bothers the owner.
+
 ## Phase 4 design (implemented)
 
 All numbers are in the `LAMP` constant at the top of `src/world.js`.
@@ -64,7 +83,7 @@ Balance guess: one day gives 4 cans = 240 s, a night costs about 130 s, so there
 | Readable rule | The safe room's lamp does not flicker while fuelled (steady light = safe). Every other lamp still flickers. |
 | Sleep | Press **Z** inside the safe room at night to skip to dawn. A prompt shows when available. |
 | Dusk | Siren (three blips) and a toast warning to get back to the safe room. Clock turns red at dusk and night. |
-| Visuals | Ambient light colour/intensity and fog follow `dn.darkness` (0 day, 1 night) in `applyDarkness()` in `src/main.js`. Only intensity/colour change, never the number of lights (avoids shader recompile hitches). |
+| Visuals | See "Day and night look" above. |
 | HUD | Clock at the top right: `Day N · Phase m:ss`. `?debug` also shows phase, whether you're safe, and creature state. |
 | Death | "Try again" respawns you in the waiting room; the creature is moved far away but keeps its active/dormant state; the clock keeps its phase. |
 
@@ -85,12 +104,18 @@ Balance guess: one day gives 4 cans = 240 s, a night costs about 130 s, so there
 - [x] `public/models/` with 18 characters (owner), `CREDITS.md` (CC0 confirmed)
 - [x] Character loader (`src/character.js`) and player integration
 - [x] Phase 4 code: lamp fuel, tank, daily fuel cans, HUD gauge, creature reacts to a dead lamp, README
+- [x] Daylight rework (owner said day did not look like daylight)
+- [ ] Owner checks the new daylight in the browser and says if it is too bright, too flat, or still dark
 - [ ] Verify the model in the browser: faces forward, animates, console shows the clip names
 - [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
 - [ ] **Playtest phases 2, 3 and 4** (needs a human)
 - [ ] Fix whatever the playtest finds, then start Phase 5
 
 ## Playtest checklist
+
+Look:
+1. Does day look like daylight (bright, warm, clear)? Does dusk fade smoothly into a dark, cold night, and dawn back?
+2. Any glow/haze (bloom) on bright walls by day? If so lower the day exposure or raise the day bloom threshold in `applyDarkness()`.
 
 Character:
 1. Open the game and the browser console. Is there a `[character] ... animations:` line? Any red errors?
@@ -106,11 +131,10 @@ Phase 2 (creature):
 5. Does "Try again" work every time?
 
 Phase 3 (day/night):
-1. Does the room get visibly darker from day to dusk to night, and brighter at dawn?
-2. At night, can you stand in the waiting room safely while the creature lurks outside? Can it ever enter or catch you there?
-3. If it chases you and you step into the waiting room, does it give up?
-4. Does Z skip the night, and does the creature vanish at dawn?
-5. Is the day long enough to fetch the keycard and get back? Is the night too boring or too short?
+1. At night, can you stand in the waiting room safely while the creature lurks outside? Can it ever enter or catch you there?
+2. If it chases you and you step into the waiting room, does it give up?
+3. Does Z skip the night, and does the creature vanish at dawn?
+4. Is the day long enough to fetch the keycard and get back? Is the night too boring or too short?
 
 Phase 4 (lamp fuel):
 1. Can you pick up cans (the glowing orange-brown boxes) and pour them into the tank under the lamp? Does the gauge go up?
@@ -124,13 +148,13 @@ Write results under "Playtest notes".
 
 ## Playtest notes
 
-_(empty, add findings here)_
+- 2026-11-30 (owner): "the daylight is not actually daylight". Fixed in the daylight rework above; awaiting the owner's next look.
 
 ## Known risks (untested code)
 
 - Nothing has been run or built. Any typo will show up as a console error on first load.
 - Waypoints were placed by hand. If the creature walks into a wall or never reaches a room, adjust `waypoints` in `src/world.js`.
-- Daytime ambient light is a guess (colour `0x8ea39d`, intensity 1.5). Tune it in `applyDarkness()` if the day looks flat or too bright.
+- The daylight numbers are calculated, not seen. They may be too bright or blown out (watch the tone mapping and bloom). Tune in `applyDarkness()`.
 - The first night may feel empty if the creature spawns far away. Its `huntBias` makes it drift toward the door.
 - The dusk siren uses `setTimeout`, so pausing during the siren can leave a late tone.
 - Pointer lock after "Try again" depends on the browser accepting it right after exiting lock. There is a one-time retry, then the start menu comes back.
@@ -146,7 +170,7 @@ _(empty, add findings here)_
 - `push_files` failed in earlier sessions. Use `create_or_update_file` **one file at a time**, passing the current `sha` when updating (read it with `get_file_contents`, a directory listing also shows shas).
 - Claude cannot upload binary files (models, audio) to the repo and cannot inspect them; the owner adds them and reports what the console prints.
 - Network is off in the Claude sandbox, so nothing here has been run or built.
-- Conventions: Three.js ^0.170, Vite, plain JS modules, no framework. Player forward vector is `(-sin(face), -cos(face))`. Never change the number of three.js lights at runtime (change intensity instead).
+- Conventions: Three.js ^0.170, Vite, plain JS modules, no framework. Player forward vector is `(-sin(face), -cos(face))`. Never change the number of three.js lights at runtime (change intensity instead). Remember three.js light units: dark surfaces need large light intensities (several units) to look lit.
 
 ## Log
 
@@ -155,3 +179,4 @@ _(empty, add findings here)_
 - 2026-11-29: Phase 3 built directly on `main`: `daynight.js`, safe zones, creature active flag, clock HUD, Z to wait for dawn, README updated.
 - 2026-11-29: Owner added 18 character GLBs + Textures, confirmed CC0. Wrote `src/character.js` and wired it into `player.js` (`?char`, `?flip`, `?char=none`).
 - 2026-11-30: Phase 4 built: lamp fuel, fuel tank and cans (respawn daily), HUD gauge, creature enters when the lamp is out, Z needs enough fuel. README and TRACK updated. Awaiting playtest.
+- 2026-11-30: Owner: daylight does not look like daylight. Reworked: stronger ambient, added sky and sun lights (intensity 0 at night), brighter exposure, bloom and grade fade by day. Awaiting the owner's next look.
