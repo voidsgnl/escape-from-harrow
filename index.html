@@ -11,6 +11,11 @@
   #dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(220,240,230,.55); }
   #stamina { position: absolute; left: 24px; bottom: 24px; width: 160px; height: 4px; background: rgba(255,255,255,.12); }
   #stamina i { display: block; height: 100%; width: 100%; background: #9fc7b3; transition: opacity .3s; }
+  #lamp { position: absolute; left: 24px; bottom: 44px; font-size: 12px; opacity: .85; transition: color .4s; }
+  #lampBar { width: 160px; height: 4px; margin-top: 4px; background: rgba(255,255,255,.12); }
+  #lampBar i { display: block; height: 100%; width: 100%; background: #e0b25a; }
+  #lamp.low { color: #e0907f; }
+  #lamp.low #lampBar i { background: #e0907f; }
   #inv { position: absolute; right: 24px; bottom: 22px; font-size: 14px; opacity: .8; }
   #clock { position: absolute; right: 24px; top: 20px; font-size: 14px; letter-spacing: .06em; opacity: .8; text-shadow: 0 0 8px #000; transition: color .6s; }
   #clock.warn { color: #e0907f; }
@@ -33,6 +38,7 @@
   <div id="dread"></div>
   <div id="dot"></div>
   <div id="clock"></div>
+  <div id="lamp"><span id="lampText"></span><div id="lampBar"><i></i></div></div>
   <div id="stamina"><i></i></div>
   <div id="inv"></div>
   <div id="prompt"></div>
@@ -42,7 +48,7 @@
 <div id="start">
   <h1>Escape from Harrow</h1>
   <p>You wake up in the east wing of a closed hospital. There is no way out yet. By day you can look around. When the light fades, something comes out of the dark.</p>
-  <p>It hears footsteps. Walking is quieter than sprinting, and crouching is quieter still. Your flashlight helps you see, and helps it see you. It will not cross the steady light of the waiting room.</p>
+  <p>It hears footsteps. Walking is quieter than sprinting, and crouching is quieter still. Your flashlight helps you see, and helps it see you. It will not cross the steady light of the waiting room, but that lamp burns fuel. Bring fuel cans back from the supply room before dark.</p>
   <p>WASD move &nbsp; Mouse look &nbsp; Shift sprint &nbsp; C crouch &nbsp; F flashlight &nbsp; E interact &nbsp; Z wait for dawn (in the waiting room)</p>
   <button id="go">Start</button>
 </div>
