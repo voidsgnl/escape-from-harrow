@@ -73,7 +73,8 @@ dn.onPhase = (phase, day) => {
     creature.deactivate();
     toast('Dawn. It has gone back into the dark, for now.', 6000);
   } else if (phase === 'day') {
-    toast(`Day ${day}. Use the light while you have it.`, 5000);
+    world.respawnCans();
+    toast(`Day ${day}. There is more fuel in the supply room. Bring it back before dark.`, 6500);
   }
 };
 
@@ -137,9 +138,17 @@ addEventListener('mousemove', (e) => {
   input.my += e.movementY;
 });
 
-// Sit out the night, but only inside the safe room
+// Sit out the night, but only inside the safe room, and only if the lamp has enough fuel to
+// last until dawn (the rest of the night's fuel is used up while you wait).
 function waitForDawn() {
-  if (dn.phase === 'night' && world.inSafe(player.pos.x, player.pos.z)) dn.skipToDawn();
+  if (dn.phase !== 'night' || !world.inSafe(player.pos.x, player.pos.z)) return;
+  const need = dn.remaining;
+  if (world.lamp.fuel < need) {
+    toast("The lamp won't last until dawn. Refuel it first.", 5000);
+    return;
+  }
+  world.lamp.burn(need);
+  dn.skipToDawn();
 }
 
 // Browsers refuse a new pointer lock for about a second after Esc, so retry once if it fails.
@@ -207,11 +216,21 @@ function toast(text, ms = 4500) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.style.opacity = 0), ms);
 }
+
+// Inventory: named items (the keycard) plus a count of fuel cans
 const inventory = new Set();
+let cans = 0;
+function renderInv() {
+  const parts = [...inventory].map((i) => `[${i}]`);
+  if (cans > 0) parts.push(`[fuel x${cans}]`);
+  $('inv').textContent = parts.join(' ');
+}
 const ctx = {
   toast,
   has: (k) => inventory.has(k),
-  give: (k) => { inventory.add(k); $('inv').textContent = [...inventory].map((i) => `[${i}]`).join(' '); },
+  give: (k) => { inventory.add(k); renderInv(); },
+  addCan: () => { cans++; renderInv(); },
+  useCan: () => { if (cans <= 0) return false; cans--; renderInv(); return true; },
   noise: (pos, radius) => creature.hear(pos, radius),
 };
 
@@ -226,6 +245,7 @@ let dreadLevel = 0;
 const PHASE_LABEL = { day: 'Daylight', dusk: 'Dusk', night: 'Night', dawn: 'Dawn' };
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let lastClock = '';
+let lampWasLit = true, lampWarned = false;
 
 // Main loop
 const clock = new THREE.Clock();
@@ -234,6 +254,7 @@ function frame() {
   const t = clock.elapsedTime;
   if (locked && !dead) {
     dn.update(dt);                       // time only passes while you are playing
+    world.lamp.burn(dt, dn.phase !== 'day');   // the lamp burns fuel from dusk until dawn
     player.update(dt, input, sound);
     input.mx = input.my = 0;
     creature.update(dt, player);
@@ -263,6 +284,20 @@ function frame() {
     el.classList.toggle('warn', dn.phase === 'dusk' || dn.phase === 'night');
   }
 
+  // Lamp gauge and warnings
+  const lamp = world.lamp;
+  $('lampText').textContent = `Lamp ${fmt(lamp.fuel)}`;
+  $('lampBar').firstElementChild.style.width = `${(lamp.fuel / lamp.max) * 100}%`;
+  $('lamp').classList.toggle('low', lamp.fuel < lamp.warn);
+  if (lamp.fuel <= 0 && lampWasLit) {
+    toast('The lamp has gone out. The waiting room is not safe any more.', 7000);
+    sound.growl(0.5);
+  } else if (lamp.fuel > 0 && lamp.fuel < lamp.warn && !lampWarned) {
+    toast('The lamp is failing. Refuel it.', 5000);
+  }
+  lampWasLit = lamp.fuel > 0;
+  lampWarned = lamp.fuel < lamp.warn;
+
   const bar = $('stamina').firstElementChild;
   bar.style.width = `${player.stamina * 100}%`;
   bar.style.opacity = player.stamina > 0.98 ? 0.25 : 0.9;
@@ -274,7 +309,7 @@ function frame() {
 
   if (dbg) {
     dbg.textContent =
-      `phase: ${dn.phase} (${fmt(dn.remaining)})  safe: ${world.inSafe(player.pos.x, player.pos.z)}\n` +
+      `phase: ${dn.phase} (${fmt(dn.remaining)})  safe: ${world.inSafe(player.pos.x, player.pos.z)}  lamp: ${lamp.fuel.toFixed(0)} s  cans: ${cans}\n` +
       `creature: ${creature.active ? creature.state : 'dormant'}\ndistance: ${creature.dist.toFixed(1)} m\nsees you: ${creature.sees}\n` +
       `pos: ${creature.pos.x.toFixed(1)}, ${creature.pos.z.toFixed(1)}`;
   }
