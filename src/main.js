@@ -27,8 +27,15 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x030507);
 scene.fog = new THREE.FogExp2(0x040608, 0.05);
+
+// Lights that make up the look of day and night. All three always exist (adding or removing a
+// light at runtime makes three.js recompile every lit material), and only their intensity and
+// colour change. The sun and the sky light are switched off (intensity 0) at night.
 const ambient = new THREE.AmbientLight(0x1a2a33, 0.9);
-scene.add(ambient);
+const hemi = new THREE.HemisphereLight(0xe6f0f6, 0x8a8478, 0);          // sky above, warm ground bounce below
+const sun = new THREE.DirectionalLight(0xfff0d4, 0);                     // no shadows: it acts as strong daylight
+sun.position.set(8, 20, 6);
+scene.add(ambient, hemi, sun, sun.target);
 
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 80);
 
@@ -42,17 +49,62 @@ const dn = new DayNight();
 // The creature hears every footstep: crouching is quiet, walking is moderate, sprinting is loud.
 sound.onNoise = (v, crouch) => creature.hear(player.pos, crouch ? 2 : 1.5 + 9.5 * v);
 
+// Post-processing: bloom, grade, vignette, chromatic fringe, film grain.
+// `dark` (0 day, 1 night) fades the cold, desaturated, grainy night look out for daylight.
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.8, 0.85);
+const grade = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    time: { value: 0 },
+    dark: { value: 0 },
+    res: { value: new THREE.Vector2(innerWidth, innerHeight) },
+  },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float time; uniform float dark; uniform vec2 res; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + time) * 43758.5453); }
+    void main(){
+      vec2 c = vUv - 0.5; float d = dot(c, c);
+      vec2 off = c * d * mix(0.004, 0.014, dark);
+      vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+      float l = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(l), col, mix(1.05, 0.8, dark)) * mix(vec3(1.0, 0.98, 0.94), vec3(0.92, 1.0, 1.0), dark);
+      col *= 1.0 - smoothstep(0.12, 0.62, d * 1.9) * mix(0.18, 0.75, dark);
+      col += (h(vUv * res) - 0.5) * mix(0.02, 0.06, dark);
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+const target = new THREE.WebGLRenderTarget(innerWidth * pixelRatio, innerHeight * pixelRatio, {
+  type: THREE.HalfFloatType,
+  samples: 4,
+});
+const composer = new EffectComposer(renderer, target);
+composer.setPixelRatio(pixelRatio);
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(bloom);
+composer.addPass(grade);
+composer.addPass(new OutputPass());
+
 // ---- Day / night look -------------------------------------------------------------------
-// darkness: 0 = daylight, 1 = full night. Only colours and intensities change here, never the
-// number of lights (adding/removing lights makes three.js recompile every lit material).
-const DAY_AMBIENT = new THREE.Color(0x8ea39d), NIGHT_AMBIENT = new THREE.Color(0x1a2a33);
-const DAY_FOG = new THREE.Color(0x35454b), NIGHT_FOG = new THREE.Color(0x040608);
+// darkness: 0 = daylight, 1 = full night.
+// Daylight needs big numbers: three.js divides light by pi and multiplies it by the surface
+// colour, and the walls and floors here are dark grey, so small values look like night.
+const DAY_AMBIENT = new THREE.Color(0xc8d4d0), NIGHT_AMBIENT = new THREE.Color(0x1a2a33);
+const DAY_FOG = new THREE.Color(0xa9b8ba), NIGHT_FOG = new THREE.Color(0x040608);
 function applyDarkness(d) {
+  const day = 1 - d;
   ambient.color.copy(DAY_AMBIENT).lerp(NIGHT_AMBIENT, d);
-  ambient.intensity = 1.5 - 0.6 * d;
+  ambient.intensity = 6.0 * day + 0.9 * d;
+  hemi.intensity = 4.0 * day;
+  sun.intensity = 6.0 * day;
+  renderer.toneMappingExposure = 1.15 + 0.55 * day;
+  bloom.strength = 0.12 + 0.23 * d;       // less glow by day, so lit walls don't haze
+  bloom.threshold = 1.4 - 0.55 * d;
   scene.fog.color.copy(DAY_FOG).lerp(NIGHT_FOG, d);
-  scene.fog.density = 0.022 + 0.028 * d;
+  scene.fog.density = 0.012 + 0.038 * d;
   scene.background.copy(scene.fog.color);
+  grade.uniforms.dark.value = d;
 }
 applyDarkness(0);
 
@@ -77,40 +129,6 @@ dn.onPhase = (phase, day) => {
     toast(`Day ${day}. There is more fuel in the supply room. Bring it back before dark.`, 6500);
   }
 };
-
-// Post-processing: bloom, cold grade, vignette, chromatic fringe, film grain
-const grade = new ShaderPass({
-  uniforms: {
-    tDiffuse: { value: null },
-    time: { value: 0 },
-    res: { value: new THREE.Vector2(innerWidth, innerHeight) },
-  },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float time; uniform vec2 res; varying vec2 vUv;
-    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + time) * 43758.5453); }
-    void main(){
-      vec2 c = vUv - 0.5; float d = dot(c, c);
-      vec2 off = c * d * 0.014;
-      vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
-      float l = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(l), col, 0.8) * vec3(0.92, 1.0, 1.0);
-      col *= 1.0 - smoothstep(0.12, 0.62, d * 1.9) * 0.75;
-      col += (h(vUv * res) - 0.5) * 0.06;
-      gl_FragColor = vec4(col, 1.0);
-    }`,
-});
-const target = new THREE.WebGLRenderTarget(innerWidth * pixelRatio, innerHeight * pixelRatio, {
-  type: THREE.HalfFloatType,
-  samples: 4,
-});
-const composer = new EffectComposer(renderer, target);
-composer.setPixelRatio(pixelRatio);
-composer.setSize(innerWidth, innerHeight);
-composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.8, 0.85));
-composer.addPass(grade);
-composer.addPass(new OutputPass());
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
