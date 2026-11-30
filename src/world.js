@@ -2,6 +2,14 @@ import * as THREE from 'three';
 
 const WALL_H = 3.2;
 
+// Phase 4: the waiting room's lamp burns fuel (seconds of light). Tune these while playtesting.
+const LAMP = {
+  start: 150,    // fuel at the start of the game (a night costs about 130 s: dusk + night + dawn)
+  max: 240,      // the tank can't hold more than this
+  canFuel: 60,   // seconds of light added by one fuel can
+  warn: 20,      // below this the lamp flickers and the HUD turns red
+};
+
 function grime(base, tiles) {
   const s = 256, cv = document.createElement('canvas');
   cv.width = cv.height = s;
@@ -96,7 +104,9 @@ export function buildWorld(scene, sound) {
     const l = new THREE.PointLight(color, intensity, 14, 2);
     l.position.set(x, WALL_H - 0.4, z);
     scene.add(l);
-    flickers.push({ l, panel, base: intensity, speed: flicker });
+    const entry = { l, panel, base: intensity, speed: flicker, scale: 1 };
+    flickers.push(entry);
+    return entry;
   }
 
   // Layout: waiting room (A) -> corridor -> supply room (B) -> sealed door -> exit alcove
@@ -106,13 +116,24 @@ export function buildWorld(scene, sound) {
   H(18, 28, -5); H(18, 28, 5); V(-5, -1.5, 18); V(1.5, 5, 18); V(-5, -1.5, 28); V(1.5, 5, 28);
   H(28, 31, -1.5); H(28, 31, 1.5); V(-1.5, 1.5, 31);
 
+  // ---- Lamp fuel -----------------------------------------------------------------------
+  // The waiting room is only safe while its lamp has fuel. main.js burns fuel at dusk, night
+  // and dawn, and the creature treats a dark room as an ordinary room.
+  const lampState = {
+    fuel: LAMP.start,
+    max: LAMP.max,
+    warn: LAMP.warn,
+    burn(seconds, on = true) { if (on) this.fuel = Math.max(0, this.fuel - seconds); },
+    get lit() { return this.fuel > 0; },
+  };
+
   // Safe zones: lit rooms the creature cannot enter, see into, or hear noises from.
-  // The creature treats each rectangle as a solid block (see creature.js).
+  // The creature treats each rectangle as a solid block (see creature.js) while `active`.
   const safeZones = [
-    { name: 'waiting room', minX: -6, maxX: 6, minZ: -5, maxZ: 5 },
+    { name: 'waiting room', minX: -6, maxX: 6, minZ: -5, maxZ: 5, active: true },
   ];
   const inSafe = (x, z) =>
-    safeZones.some((s) => x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ);
+    safeZones.some((s) => s.active !== false && x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ);
 
   // Waiting room
   prop(-3, -3.6, 3.2, 1.0, 0.8, 0x3a3f3c);
@@ -121,7 +142,20 @@ export function buildWorld(scene, sound) {
   prop(-5.2, -4.2, 1, 1, 1, 0x4d4338);
   prop(-5.3, 4.2, 0.9, 0.9, 0.9, 0x4d4338);
   // Steady light (flicker speed 0) = safe. Intensity is higher to make up for the fixed 0.82 factor.
-  lamp(0, 0, 0xbfd8c8, 17, 0);
+  const safeLamp = lamp(0, 0, 0xbfd8c8, 17, 0);
+
+  // Fuel tank under the lamp: press E here to pour in a can
+  prop(0, 1.4, 0.5, 0.6, 0.5, 0x5a2f26);
+  interactables.push({
+    pos: new THREE.Vector3(0, 0, 1.4), label: 'Refuel the lamp',
+    use: (ctx) => {
+      if (lampState.fuel >= LAMP.max - 1) { ctx.toast('The lamp is full.'); return; }
+      if (!ctx.useCan()) { ctx.toast('You have no fuel cans. Look in the supply room.'); return; }
+      lampState.fuel = Math.min(LAMP.max, lampState.fuel + LAMP.canFuel);
+      sound.blip(220, 0.3, 'triangle', 0.1, 330);
+      ctx.toast('You refill the lamp.');
+    },
+  });
 
   // Corridor
   lamp(12, 0, 0xa8c4b8, 9, 2.0);
@@ -135,6 +169,33 @@ export function buildWorld(scene, sound) {
 
   // Exit alcove: dim red emergency light
   lamp(29.6, 0, 0xff3322, 3, 0.4);
+
+  // Fuel cans: they turn up again at the start of every day (see respawnCans). No new lights,
+  // just a faint glow on the material, so the light count never changes.
+  const canMat = new THREE.MeshStandardMaterial({ color: 0x8c3a22, emissive: 0x4a1a0c, emissiveIntensity: 1.2, roughness: 0.6 });
+  const fuelCans = [
+    { x: -4.5, z: 0.5 },   // one in the waiting room, for the first evening
+    { x: 24.7, z: -3.6 },  // supply room
+    { x: 19.3, z: 1.5 },
+    { x: 26.8, z: -1.8 },
+  ].map((p) => {
+    const m = box(0.26, 0.32, 0.18, canMat, p.x, 0.16, p.z, { solid: false });
+    const it = {
+      pos: new THREE.Vector3(p.x, 0, p.z), label: 'Take the fuel can', mesh: m.mesh,
+      use: (ctx, self) => {
+        self.done = true;
+        self.mesh.visible = false;
+        ctx.addCan();
+        sound.blip(520, 0.12, 'square', 0.06, 380);
+        ctx.toast('You pick up a fuel can.');
+      },
+    };
+    interactables.push(it);
+    return it;
+  });
+  function respawnCans() {
+    for (const c of fuelCans) { c.done = false; c.mesh.visible = true; }
+  }
 
   // Creature patrol waypoints (x, z). The creature links any two that have a clear straight
   // line between them, so keep each point at least 0.5 m away from walls and props.
@@ -152,7 +213,7 @@ export function buildWorld(scene, sound) {
   box(0.4, 0.02, 0.3, new THREE.MeshStandardMaterial({ color: 0xd8d2b4, emissive: 0x3a3626 }), -3, 1.01, -3.6, { solid: false });
   interactables.push({
     pos: new THREE.Vector3(-3, 0, -3.1), label: 'Read the note',
-    use: (ctx) => ctx.toast('"The supply room door in the east is sealed. The keycard is still on the table in there. Keep your steps quiet. It hears everything. It only comes out after dark, and it will not cross the steady light."', 11000),
+    use: (ctx) => ctx.toast('"The supply room door in the east is sealed. The keycard is still on the table in there. Keep your steps quiet. It hears everything. It only comes out after dark, and it will not cross the steady light. The lamp burns fuel. Do not let it go out."', 13000),
   });
 
   // Keycard
@@ -201,11 +262,18 @@ export function buildWorld(scene, sound) {
   scene.updateMatrixWorld(true);
   return {
     colliders, solids, interactables, waypoints, safeZones, inSafe,
+    lamp: lampState, respawnCans,
     update(t, dt) {
+      // Safe-room lamp: steady while fuelled, erratic when nearly empty, dark when empty
+      safeZones[0].active = lampState.lit;
+      if (!lampState.lit) { safeLamp.scale = 0; safeLamp.speed = 0; }
+      else if (lampState.fuel < LAMP.warn) { safeLamp.scale = 1; safeLamp.speed = 3; }
+      else { safeLamp.scale = 1; safeLamp.speed = 0; }
+
       for (const f of flickers) {
         const n = Math.sin(t * 37 * f.speed) * Math.sin(t * 11.3 * f.speed);
         const out = Math.sin(t * 2.1 * f.speed) * Math.sin(t * 7.7 * f.speed) > 0.93;
-        const k = out ? 0.08 : 0.82 + 0.18 * n;
+        const k = (out ? 0.08 : 0.82 + 0.18 * n) * f.scale;
         f.l.intensity = f.base * k;
         f.panel.material.emissiveIntensity = 2 * k;
       }
