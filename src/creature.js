@@ -166,12 +166,13 @@ export class Creature {
     this.sound = sound;
 
     // Safe zones act as invisible solid blocks for the creature: it cannot path into or walk
-    // through them. Waypoints inside (or right next to) a zone are dropped.
+    // through them, but only while the zone is active (its lamp has fuel). Waypoints inside (or
+    // right next to) a zone are dropped.
     const zones = world.safeZones || [];
     const m = CFG.zoneMargin;
     this.blockers = [
       ...world.colliders,
-      ...zones.map((z) => ({ minX: z.minX, maxX: z.maxX, minZ: z.minZ, maxZ: z.maxZ, top: 99, zone: true })),
+      ...zones.map((z) => ({ minX: z.minX, maxX: z.maxX, minZ: z.minZ, maxZ: z.maxZ, top: 99, zone: true, src: z })),
     ];
     const nodes = world.waypoints.filter(
       (n) => !zones.some((z) => n.x > z.minX - m && n.x < z.maxX + m && n.z > z.minZ - m && n.z < z.maxZ + m)
@@ -183,6 +184,11 @@ export class Creature {
     scene.add(this.rig.group);
     this.active = false;   // only hunts when main.js activates it (at night)
     this.reset();
+  }
+
+  /** A zone whose lamp has gone out stops being a wall to the creature. */
+  syncZones() {
+    for (const b of this.blockers) if (b.zone) b.active = b.src.active !== false;
   }
 
   /** Start hunting: appear at the waypoint farthest from `from` (usually the player). */
@@ -233,6 +239,7 @@ export class Creature {
   /** Called when something makes noise: footsteps, doors, and so on. */
   hear(pos, radius) {
     if (!this.active || this.caught) return;
+    this.syncZones();
     if (this.world.inSafe && this.world.inSafe(pos.x, pos.z)) return;   // the safe room muffles everything
     const d = Math.hypot(pos.x - this.pos.x, pos.z - this.pos.z);
     const los = segClear(this.pos.x, this.pos.z, pos.x, pos.z, this.blockers, 0, EYE);
@@ -347,6 +354,7 @@ export class Creature {
   // ---- Per-frame update -----------------------------------------------------------------
   update(dt, player) {
     if (!this.active || this.caught) return;
+    this.syncZones();
     const p = player.pos;
     const safe = this.world.inSafe ? this.world.inSafe(p.x, p.z) : false;
     this.dist = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
