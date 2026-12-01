@@ -145,7 +145,7 @@ export function buildWorld(scene, sound) {
     { name: 'waiting room', minX: -6, maxX: 6, minZ: -5, maxZ: 5, active: true },
   ];
   const inSafe = (x, z) =>
-    safeZones.some((s) => s.active !== false && x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ);
+    safeZones.some((s) => s.active !== false && !s.breached && x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ);
 
   // Waiting room
   prop(-3, -3.6, 3.2, 1.0, 0.8, 0x3a3f3c);
@@ -452,13 +452,84 @@ export function buildWorld(scene, sound) {
     },
   });
 
+
+  // Waiting-room entrance door. It normally stands open so the player can move freely.
+  // A night-time knock closes it; opening it deliberately breaks the room's protection.
+  const safeDoorPivot = new THREE.Group();
+  safeDoorPivot.position.set(6, 0, -1.375);
+  scene.add(safeDoorPivot);
+  const safeDoorMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 2.8, 2.75),
+    new THREE.MeshStandardMaterial({ color: 0x343a3c, roughness: 0.72, metalness: 0.25 })
+  );
+  safeDoorMesh.position.set(0, 1.4, 1.375);
+  safeDoorMesh.castShadow = safeDoorMesh.receiveShadow = true;
+  safeDoorPivot.add(safeDoorMesh);
+  let safeDoorAngle = Math.PI / 2;
+  let safeDoorTarget = Math.PI / 2;
+  let safeDoorAnimating = false;
+  safeDoorPivot.rotation.y = safeDoorAngle;
+  const safeDoorCollider = {
+    minX: 6, maxX: 6.22, minZ: -1.5, maxZ: 1.5, top: 2.8, active: false,
+  };
+  colliders.push(safeDoorCollider);
+  function updateSafeDoorCollider() {
+    const sn = Math.abs(Math.sin(safeDoorAngle)), cs = Math.abs(Math.cos(safeDoorAngle));
+    const hx = cs * 0.11 + sn * 1.375;
+    const hz = sn * 0.11 + cs * 1.375;
+    const cx = 6 + Math.sin(safeDoorAngle) * 1.375;
+    const cz = -1.375 + Math.cos(safeDoorAngle) * 1.375;
+    safeDoorCollider.minX = cx - hx;
+    safeDoorCollider.maxX = cx + hx;
+    safeDoorCollider.minZ = cz - hz;
+    safeDoorCollider.maxZ = cz + hz;
+  }
+  const safeDoor = {
+    pos: new THREE.Vector3(5.55, 0, 0),
+    label: 'Open the door',
+    done: true,
+    use: (ctx, self) => {
+      if (safeDoorAnimating || safeDoorAngle < 0.01) return;
+      self.done = true;
+      safeZones[0].breached = true;
+      safeZones[0].active = false;
+      safeDoorTarget = Math.PI / 2;
+      safeDoorAnimating = true;
+      safeDoorCollider.active = true;
+      if (!solids.includes(safeDoorMesh)) solids.push(safeDoorMesh);
+      ctx.noise?.({ x: 6, z: 0 }, 18);
+      sound.blip(85, 0.8, 'sawtooth', 0.14, 42);
+      ctx.toast('The door swings open. Something is standing right outside.', 6500);
+    },
+  };
+  function knockAtSafeDoor() {
+    if (safeZones[0].breached || !lampState.lit || safeDoorAnimating || safeDoorAngle < 0.01) return false;
+    safeDoorTarget = 0;
+    safeDoorAnimating = true;
+    safeDoorCollider.active = true;
+    if (!solids.includes(safeDoorMesh)) solids.push(safeDoorMesh);
+    return true;
+  }
+  function resetSafeDoor() {
+    safeZones[0].breached = false;
+    safeZones[0].active = lampState.lit;
+    safeDoorAngle = safeDoorTarget = Math.PI / 2;
+    safeDoorAnimating = false;
+    safeDoorPivot.rotation.y = safeDoorAngle;
+    safeDoorCollider.active = false;
+    const i = solids.indexOf(safeDoorMesh);
+    if (i >= 0) solids.splice(i, 1);
+    safeDoor.done = true;
+  }
+  updateSafeDoorCollider();
+
   scene.updateMatrixWorld(true);
   return {
     colliders, solids, interactables, waypoints, safeZones, inSafe,
-    lamp: lampState, respawnCans,
+    lamp: lampState, respawnCans, safeDoor, knockAtSafeDoor, resetSafeDoor,
     update(t, dt) {
       // Safe-room lamp: steady while fuelled, erratic when nearly empty, dark when empty
-      safeZones[0].active = lampState.lit;
+      safeZones[0].active = lampState.lit && !safeZones[0].breached;
       if (!lampState.lit) { safeLamp.scale = 0; safeLamp.speed = 0; }
       else if (lampState.fuel < LAMP.warn) { safeLamp.scale = 1; safeLamp.speed = 3; }
       else { safeLamp.scale = 1; safeLamp.speed = 0; }
@@ -485,6 +556,24 @@ export function buildWorld(scene, sound) {
           drawerCanMesh.visible = drawerOpen && !drawerLootCollected;
         }
       }
+
+      if (safeDoorAnimating) {
+        const dir = Math.sign(safeDoorTarget - safeDoorAngle);
+        safeDoorAngle += dir * dt * 1.8;
+        if ((dir > 0 && safeDoorAngle >= safeDoorTarget) || (dir < 0 && safeDoorAngle <= safeDoorTarget)) {
+          safeDoorAngle = safeDoorTarget;
+          safeDoorAnimating = false;
+          if (safeDoorAngle < 0.01) safeDoor.done = false;
+          else {
+            safeDoorCollider.active = false;
+            const i = solids.indexOf(safeDoorMesh);
+            if (i >= 0) solids.splice(i, 1);
+          }
+        }
+        safeDoorPivot.rotation.y = safeDoorAngle;
+        updateSafeDoorCollider();
+      }
+
       if (opening) {
         doorAngle = Math.min(doorTargetAngle, doorAngle + dt * 1.8);
         doorPivot.rotation.y = doorAngle;
