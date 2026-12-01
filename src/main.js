@@ -168,8 +168,10 @@ addEventListener('mousemove', (e) => {
 // last until dawn (the rest of the night's fuel is used up while you wait).
 function waitForDawn() {
   if (dn.phase !== 'night' || !world.inSafe(player.pos.x, player.pos.z)) return;
-  const need = dn.remaining;
-  if (world.lamp.fuel < need) {
+  // Consume the remaining night instantly; dawn still advances and burns fuel normally.
+  const nightFuel = dn.remaining;
+  const totalFuel = nightFuel + dn.lengths.dawn;
+  if (world.lamp.fuel < totalFuel) {
     toast("The lamp won't last until dawn. Refuel it first.", 5000);
     return;
   }
