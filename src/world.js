@@ -248,26 +248,52 @@ export function buildWorld(scene, sound) {
     },
   });
 
-  // Sealed door
-  const door = box(0.25, 2.8, 3, new THREE.MeshStandardMaterial({ color: 0x3b4146, metalness: 0.6, roughness: 0.5 }), 28, 1.4, 0, { collide: true });
+  // Sealed door: hinged at the south jamb and swings into the exit alcove.
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(28, 0, -1.375);
+  scene.add(doorPivot);
+  const doorMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.25, 2.8, 2.75),
+    new THREE.MeshStandardMaterial({ color: 0x3b4146, metalness: 0.6, roughness: 0.5 })
+  );
+  doorMesh.position.set(0, 1.4, 1.375);
+  doorMesh.castShadow = doorMesh.receiveShadow = true;
+  doorPivot.add(doorMesh);
+  solids.push(doorMesh);
+  const doorCollider = {
+    minX: 27.875, maxX: 28.125, minZ: -1.375, maxZ: 1.375, top: 2.8, active: true,
+  };
+  colliders.push(doorCollider);
   const reader = box(0.12, 0.2, 0.12, new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2200, emissiveIntensity: 2 }), 27.8, 1.3, 1.7, { solid: false });
   let opening = false;
+  let doorAngle = 0;
+  const doorTargetAngle = Math.PI / 2;
+  function updateDoorCollider() {
+    const s = Math.abs(Math.sin(doorAngle)), c = Math.abs(Math.cos(doorAngle));
+    const halfX = c * 0.125 + s * 1.375;
+    const halfZ = s * 0.125 + c * 1.375;
+    const centerX = 28 + Math.sin(doorAngle) * 1.375;
+    const centerZ = -1.375 + Math.cos(doorAngle) * 1.375;
+    doorCollider.minX = centerX - halfX;
+    doorCollider.maxX = centerX + halfX;
+    doorCollider.minZ = centerZ - halfZ;
+    doorCollider.maxZ = centerZ + halfZ;
+  }
   interactables.push({
     pos: new THREE.Vector3(27.2, 0, 1.2), label: 'Use the card reader',
     use: (ctx, self) => {
       if (!ctx.has('keycard')) {
         sound.blip(110, 0.3, 'square', 0.08);
-        ctx.noise?.({ x: 27.2, z: 1.2 }, 4);            // the buzzer carries a little
+        ctx.noise?.({ x: 27.2, z: 1.2 }, 4);
         ctx.toast('Access denied. The reader wants a keycard.');
         return;
       }
       opening = true;
       self.done = true;
-      door.collider.active = false;
       reader.mesh.material.emissive.set(0x22ff66);
       sound.blip(70, 1.2, 'sawtooth', 0.12, 40);
-      ctx.noise?.({ x: 28, z: 0 }, 14);                  // the grinding door is loud
-      ctx.toast('The door grinds open. The next area arrives in a later phase.', 7000);
+      ctx.noise?.({ x: 28, z: 0 }, 14);
+      ctx.toast('The door unlocks and swings open.', 5000);
     },
   });
 
@@ -290,13 +316,13 @@ export function buildWorld(scene, sound) {
         f.panel.material.emissiveIntensity = 2 * k;
       }
       if (opening) {
-        door.mesh.position.y += dt * 1.1;
-        if (door.mesh.position.y >= 4.4) {
-          // Fully raised: hide it so it doesn't poke through the ceiling, and stop the
-          // camera ray from hitting it.
+        doorAngle = Math.min(doorTargetAngle, doorAngle + dt * 1.8);
+        doorPivot.rotation.y = doorAngle;
+        updateDoorCollider();
+        if (doorAngle >= doorTargetAngle) {
           opening = false;
-          door.mesh.visible = false;
-          const i = solids.indexOf(door.mesh);
+          doorCollider.active = false;
+          const i = solids.indexOf(doorMesh);
           if (i >= 0) solids.splice(i, 1);
         }
       }
