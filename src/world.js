@@ -61,7 +61,14 @@ function tileUVs(geo, w, h, d, tile) {
 export function buildWorld(scene, sound) {
   const colliders = [], solids = [], interactables = [], flickers = [];
   const wallMat = new THREE.MeshStandardMaterial({ map: grime('#6b7772', false), roughness: 0.95 });
-  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x1b2022, roughness: 1 });
+  // A visible, aged ceiling: repeating plaster/acoustic panels with dark seams and subtle grime.
+  // Keep the material light enough to read under both daylight and the room lamps.
+  const ceilMat = new THREE.MeshStandardMaterial({
+    map: grime('#85877f', true),
+    color: 0xd0d0c5,
+    roughness: 0.92,
+    metalness: 0,
+  });
   const floorTex = grime('#4a514f', true);
 
   function box(w, h, d, mat, x, y, z, { solid = true, collide = false } = {}) {
@@ -89,7 +96,12 @@ export function buildWorld(scene, sound) {
     ft.needsUpdate = true;
     ft.repeat.set(w / 2, d / 2);
     box(w, 0.2, d, new THREE.MeshStandardMaterial({ map: ft, roughness: 0.55 }), (x0 + x1) / 2, -0.1, (z0 + z1) / 2);
-    box(w, 0.2, d, ceilMat, (x0 + x1) / 2, WALL_H + 0.1, (z0 + z1) / 2);
+    const ct = ceilMat.map.clone();
+    ct.needsUpdate = true;
+    ct.repeat.set(w / 2, d / 2);
+    box(w, 0.2, d, new THREE.MeshStandardMaterial({
+      map: ct, color: ceilMat.color, roughness: ceilMat.roughness, metalness: 0,
+    }), (x0 + x1) / 2, WALL_H + 0.1, (z0 + z1) / 2);
   }
   const prop = (x, z, w, h, d, color) =>
     box(w, h, d, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }), x, h / 2, z, { collide: true });
