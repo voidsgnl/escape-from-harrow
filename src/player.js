@@ -13,6 +13,7 @@ const _origin = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _desired = new THREE.Vector3();
+const _rayDir = new THREE.Vector3();
 
 // The simple box character. Used until a model loads, and as a fallback if loading fails.
 function makeRig() {
@@ -203,8 +204,8 @@ export class Player {
 
     _desired.copy(_right).multiplyScalar(0.65).addScaledVector(_dir, CAM_DIST);
     const rayLength = _desired.length();
-    _desired.normalize();
-    this.ray.set(_origin, _desired);
+    _rayDir.copy(_desired).normalize();
+    this.ray.set(_origin, _rayDir);
     this.ray.far = rayLength;
     const hits = this.ray.intersectObjects(this.world.solids, false);
     const CAMERA_CLEARANCE = 0.2;
