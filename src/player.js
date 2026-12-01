@@ -201,7 +201,13 @@ export class Player {
     this.ray.set(_origin, _dir);
     this.ray.far = CAM_DIST + 0.3;
     const hits = this.ray.intersectObjects(this.world.solids, false);
-    const allowed = hits.length ? Math.max(0.5, hits[0].distance - 0.3) : CAM_DIST;
+    // Keep the camera in front of the wall surface. A 0.5 m minimum can push the
+    // camera through nearby walls when the player turns close to a corner.
+    const CAMERA_CLEARANCE = 0.18;
+    const MIN_CAMERA_DIST = 0.12;
+    const allowed = hits.length
+      ? Math.max(MIN_CAMERA_DIST, hits[0].distance - CAMERA_CLEARANCE)
+      : CAM_DIST;
     if (allowed < this.camDist) this.camDist = allowed;
     else this.camDist += (allowed - this.camDist) * Math.min(1, dt * 3);
 
