@@ -291,7 +291,14 @@ export class Creature {
         p.x += (dx / d) * push;
         p.z += (dz / d) * push;
       } else {
-        p.x += R;
+        // Embedded at the rectangle centre: push out along the nearest face.
+        const left = Math.abs(p.x - c.minX), right = Math.abs(c.maxX - p.x);
+        const nearZ = Math.abs(p.z - c.minZ), farZ = Math.abs(c.maxZ - p.z);
+        const m = Math.min(left, right, nearZ, farZ);
+        if (m === left) p.x = c.minX - R;
+        else if (m === right) p.x = c.maxX + R;
+        else if (m === nearZ) p.z = c.minZ - R;
+        else p.z = c.maxZ + R;
       }
     }
   }
