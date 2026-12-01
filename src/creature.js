@@ -3,13 +3,17 @@ import * as THREE from 'three';
 // ---- Tuning knobs: change these while playtesting ---------------------------------------
 const CFG = {
   radius: 0.4,                                   // body radius for collision
-  speed: { wander: 1.4, investigate: 2.2, chase: 4.4, search: 1.0 },
+  // Player speeds for reference: walk 2.3, crouch 1.2, sprint 4.8 (about 7 s of stamina).
+  // The chase is slower than a sprint, so a head start plus the stamina lets you get away,
+  // but it is much faster than walking, so you can't just stroll off.
+  speed: { wander: 1.4, investigate: 2.2, chase: 4.0, chaseBlind: 3.0, search: 1.0 },
+  reactTime: 0.7,                                // seconds it freezes and roars when it first spots you
   sightLit: 14,                                  // metres, player's flashlight on
   sightDark: 6,                                  // metres, flashlight off
   crouchSight: 0.6,                              // sight multiplier while crouched
   closeSense: 1.8,                               // always notices the player this close
   fov: 0.35,                                     // cos(half view angle), about 70 degrees
-  catchDist: 0.9,
+  catchDist: 0.85,
   loseTime: 5,                                   // seconds without sight before giving up the chase
   searchTime: 5,                                 // look-around time after a chase
   searchShort: 2.5,                              // look-around time after investigating a noise
@@ -223,6 +227,7 @@ export class Creature {
     this.idle = 1.5;
     this.last = { x: best.x, z: best.z };
     this.loseT = 0;
+    this.reactT = 0;
     this.searchT = 0;
     this.repath = 0;
     this.stuckT = 0;
@@ -324,6 +329,7 @@ export class Creature {
     this.last.x = player.pos.x; this.last.z = player.pos.z;
     this.loseT = 0;
     this.repath = 0;
+    this.reactT = CFG.reactTime;   // it freezes and roars for a moment: your head start
     this.sound.growl(Math.max(0.15, 1 - this.dist / 25));
   }
 
@@ -383,6 +389,15 @@ export class Creature {
         if (this.sees) { this.last.x = p.x; this.last.z = p.z; this.loseT = 0; }
         else this.loseT += dt;
 
+        // First moment of the chase: it stops and turns to face you. Not if you are right on top of it.
+        if (this.reactT > 0 && this.dist > 2.5) {
+          this.reactT -= dt;
+          let diff = Math.atan2(-(p.x - this.pos.x), -(p.z - this.pos.z)) - this.face;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          this.face += diff * (1 - Math.exp(-10 * dt));
+          break;
+        }
+
         if (this.sees && segClear(this.pos.x, this.pos.z, p.x, p.z, this.blockers, PLAN_R)) {
           this.path = [{ x: p.x, z: p.z }]; this.pi = 0;      // straight at the player
         } else {
@@ -392,7 +407,8 @@ export class Creature {
             this.repath = 0.4;
           }
         }
-        const arrived = this.follow(dt, CFG.speed.chase);
+        // Full speed while it can see you, slower while it is following your trail
+        const arrived = this.follow(dt, this.sees ? CFG.speed.chase : CFG.speed.chaseBlind);
         if (!this.sees && (arrived || this.loseT > CFG.loseTime)) this.enterSearch(CFG.searchTime);
 
         if (this.dist < CFG.catchDist && !safe) {
