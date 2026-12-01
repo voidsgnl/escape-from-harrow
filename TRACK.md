@@ -43,13 +43,13 @@ Rule of thumb: **playtest after every phase** before starting the next. Keep eac
 
 Added the first searchable storage container in the supply room:
 
-- A wooden supply cabinet with a sliding drawer.
-- Press E once to pull the drawer open; press E again to take the fuel can inside.
-- Opening the drawer makes a small scraping sound and sends a short-range noise event to the creature.
-- The drawer and its collision bounds move together, so the player cannot walk through the open drawer.
+- A wooden supply cabinet with an open-front cavity and an open-top sliding tray (not a solid box).
+- Press E to open or close the drawer. The fuel can appears inside when fully open and can be collected with a separate E interaction.
+- Opening and closing makes a scraping sound and sends a short-range noise event to the creature.
+- The drawer and its collision bounds move together.
 - The drawer resets closed and its fuel can returns at the start of each new day, using the existing daily respawn hook.
 
-Owner should test the drawer in the supply room, collect the can, and confirm the inventory count increases. Build/test still required.
+Owner should test opening, closing, collecting the can, and confirming the inventory count increases. Build/test still required.
 
 ## Creature tuning (2026-12-01)
 
