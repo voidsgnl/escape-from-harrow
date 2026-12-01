@@ -223,7 +223,7 @@ function resetRun() {
   player.tired = false;
   player.crouch = 0;
   if (!player.lightOn) player.toggleLight();
-  creature.reset();   // keeps its active/dormant state, moves it far from the spawn
+  creature.reset();   // keeps its active/dormant state and restores its night patrol position
   dreadLevel = 0;
 }
 $('retry').addEventListener('click', () => {
