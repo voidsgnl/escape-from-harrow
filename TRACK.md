@@ -4,11 +4,11 @@ Progress log so work can resume in any new chat. **Update this file whenever a s
 
 ## Status
 
-- Phases 1 to 4 are all in `main`.
+- Phases 1 to 4 are in `main`; Phase 5's first outdoor street slice is now in `main` and awaits playtesting.
 - **Owner ran the game on 2026-12-01.** Confirmed correct: daylight look, character model, no console errors. Confirmed working: the creature appears at night and reacts to footsteps, the flashlight, being close, and direct line of sight even with no light and no noise.
 - Owner's complaint: once the creature chases you there is no way to escape. **Tuned on 2026-12-01** (see "Creature tuning"); needs a retest.
 - Not yet explicitly confirmed: the safe room keeping the creature out, and lamp fuel.
-- Next phase when ready: Phase 5 (the town outside).
+- Phase 5 is in progress: first street slice added; test access, road loop, pickups and creature navigation before expanding the town. Next planned phase: Phase 6 (voices at the door).
 
 ## Vision
 
