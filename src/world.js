@@ -363,8 +363,6 @@ export function buildWorld(scene, sound) {
     { x: 55.5, z: -4.8 }, { x: 51, z: -7.0 }, { x: 46, z: -7.0 },
     { x: 41, z: -7.0 }, { x: 38.5, z: -4.8 }, { x: 35.5, z: 0 },
   ];
-  waypoints.push(...townWaypoints);
-
   // Creature patrol waypoints (x, z). The creature links any two that have a clear straight
   // line between them, so keep each point at least 0.5 m away from walls and props.
   // Points inside a safe zone are dropped by the creature automatically.
@@ -376,6 +374,7 @@ export function buildWorld(scene, sound) {
     // Supply room
     { x: 20.5, z: 0 }, { x: 21.5, z: 3 }, { x: 23, z: 2.3 }, { x: 23, z: -2.3 }, { x: 26, z: 0 }, { x: 26, z: -2.5 },
   ];
+  waypoints.push(...townWaypoints);
 
   // Note on the reception desk
   box(0.4, 0.02, 0.3, new THREE.MeshStandardMaterial({ color: 0xd8d2b4, emissive: 0x3a3626 }), -3, 1.01, -3.6, { solid: false });
