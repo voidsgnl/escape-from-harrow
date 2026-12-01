@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
 // ---- Tuning knobs: change these while playtesting ---------------------------------------
-const CFG = {
+// Exported so levels.js can change the speed, sight, reaction and give-up numbers for each day.
+// The values here are only the starting point; applyCreatureLevel() overwrites them.
+export const CFG = {
   radius: 0.4,                                   // body radius for collision
   // Player speeds for reference: walk 2.3, crouch 1.2, sprint 4.8 (about 7 s of stamina).
   // The chase is slower than a sprint, so a head start plus the stamina lets you get away,
