@@ -376,11 +376,59 @@ export function buildWorld(scene, sound) {
   ];
   waypoints.push(...townWaypoints);
 
-  // Note on the reception desk
-  box(0.4, 0.02, 0.3, new THREE.MeshStandardMaterial({ color: 0xd8d2b4, emissive: 0x3a3626 }), -3, 1.01, -3.6, { solid: false });
+  // Phase 7: three clues piece together what Harrow is and how to leave it.
+  const paperMat = new THREE.MeshStandardMaterial({ color: 0xd8d2b4, emissive: 0x28251b, roughness: 0.95 });
+  box(0.4, 0.02, 0.3, paperMat, -3, 1.01, -3.6, { solid: false });
   interactables.push({
     pos: new THREE.Vector3(-3, 0, -3.1), label: 'Read the note',
-    use: (ctx) => ctx.toast('"The supply room door in the east is sealed. The keycard is still on the table in there. Keep your steps quiet. It hears everything. It only comes out after dark, and it will not cross the steady light. The lamp burns fuel. Do not let it go out."', 13000),
+    done: false,
+    use: (ctx, self) => {
+      self.done = true;
+      ctx.addClue('reception');
+      ctx.toast('"The supply room door in the east is sealed. The keycard is still on the table in there. Keep your steps quiet. It hears everything. It only comes out after dark, and it will not cross the steady light. The lamp burns fuel. Do not let it go out."', 14000);
+    },
+  });
+
+  // Clue 2: a maintenance report left in the supply room.
+  box(0.9, 0.85, 0.7, new THREE.MeshStandardMaterial({ color: 0x49443a, roughness: 0.9 }), 20.5, 0.425, -3.65, { solid: false });
+  box(0.42, 0.025, 0.3, paperMat, 20.5, 0.86, -3.65, { solid: false });
+  interactables.push({
+    pos: new THREE.Vector3(20.5, 0, -3.2), label: 'Read the maintenance report',
+    done: false,
+    use: (ctx, self) => {
+      self.done = true;
+      ctx.addClue('maintenance');
+      ctx.toast('"Maintenance log, October 14. We drove east until sunrise and passed the same water tower three times. The road is not a road any more. It brings us back. The hospital lights are the only thing that changes where the night can go."', 14000);
+    },
+  });
+
+  // Clue 3: a handwritten message left on a crate outside the boarded shop.
+  box(0.65, 0.6, 0.55, new THREE.MeshStandardMaterial({ color: 0x51483b, roughness: 0.95 }), 55.2, 0.3, 7.0, { solid: false });
+  box(0.42, 0.025, 0.3, paperMat, 55.2, 0.62, 7.0, { solid: false });
+  interactables.push({
+    pos: new THREE.Vector3(55.2, 0, 7.35), label: 'Read the message',
+    done: false,
+    use: (ctx, self) => {
+      self.done = true;
+      ctx.addClue('road');
+      ctx.toast('"If anyone finds this: the signal tower answers on 103.7. The emergency set is at the eastern road barrier. Give it the three locations from the logs. Do not follow the voice that answers from the dark."', 14000);
+    },
+  });
+
+  // The emergency radio is the first real route out. It only responds after all three clues.
+  const radioMat = new THREE.MeshStandardMaterial({ color: 0x303a39, metalness: 0.55, roughness: 0.55, emissive: 0x13201b });
+  box(0.5, 0.72, 0.42, radioMat, 57.1, 0.38, 0, { solid: false });
+  box(0.34, 0.04, 0.04, new THREE.MeshStandardMaterial({ color: 0x6b9b78, emissive: 0x234a30 }), 57.1, 0.78, 0, { solid: false });
+  interactables.push({
+    pos: new THREE.Vector3(57.1, 0, 0.55), label: 'Use the emergency radio',
+    use: (ctx) => {
+      if (ctx.clueCount < 3) {
+        ctx.toast(`The radio is missing information. Clues found: ${ctx.clueCount}/3.`, 5000);
+        return;
+      }
+      ctx.toast('You enter the three locations and tune to 103.7...', 3500);
+      setTimeout(() => ctx.endGame(), 1800);
+    },
   });
 
   // Keycard
