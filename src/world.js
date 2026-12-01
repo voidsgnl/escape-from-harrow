@@ -338,10 +338,10 @@ export function buildWorld(scene, sound) {
   }
   box(0.08, 0.42, 3.2, lineMat, 42.3, 4.45, 0, { solid: false });
   // A second low building on the north side and a derelict house to the south.
-  box(5.4, 4.2, 4.4, brickMat, 38.3, 2.1, -8.1, { collide: true });
-  box(5.8, 4.8, 4.8, new THREE.MeshStandardMaterial({ color: 0x494d49, roughness: 0.96 }), 53.2, 2.4, 7.9, { collide: true });
+  box(5.4, 4.2, 4.4, brickMat, 38.3, 2.1, -11.1, { collide: true });
+  box(5.8, 4.8, 4.8, new THREE.MeshStandardMaterial({ color: 0x494d49, roughness: 0.96 }), 53.2, 2.4, 11.1, { collide: true });
   // Dark windows on the side buildings.
-  for (const p of [{ x: 35.55, z: -8.1 }, { x: 50.25, z: 7.9 }]) {
+  for (const p of [{ x: 35.55, z: -11.1 }, { x: 50.25, z: 11.1 }]) {
     box(0.05, 1.05, 1.25, darkWindowMat, p.x, 2.6, p.z, { solid: false });
   }
 
@@ -353,7 +353,7 @@ export function buildWorld(scene, sound) {
   // A few debris props give the otherwise empty road scale and useful line-of-sight breaks.
   prop(34.2, -5.6, 1.0, 0.65, 0.75, 0x45433b);
   prop(54.8, -5.8, 1.3, 0.8, 0.8, 0x393c39);
-  prop(54.1, 10.1, 0.8, 0.55, 0.7, 0x51483b);
+  prop(54.1, -10.1, 0.8, 0.55, 0.7, 0x51483b);
 
   // Waypoints on both sides of the central block form a continuous loop back to the hospital.
   const townWaypoints = [
