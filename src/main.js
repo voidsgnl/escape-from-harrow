@@ -164,7 +164,7 @@ const input = { keys: new Set(), mx: 0, my: 0 };
 let locked = false;
 let dead = false;
 addEventListener('keydown', (e) => {
-  if (!locked || e.repeat) return;
+  if (!locked || dead || ended || e.repeat) return;
   input.keys.add(e.code);
   if (e.code === 'KeyF') player.toggleLight();
   if (e.code === 'KeyE') interact();
@@ -269,12 +269,35 @@ function renderInv() {
   if (cans > 0) parts.push(`[fuel x${cans}]`);
   $('inv').textContent = parts.join(' ');
 }
+const clues = new Set();
+let ended = false;
+const endingOverlay = document.createElement('div');
+endingOverlay.style.cssText = 'position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:32px;background:rgba(3,6,8,.96);color:#d8dfd8;text-align:center;font:16px/1.8 Georgia,serif;';
+endingOverlay.innerHTML = '<div style="max-width:620px"><div style="letter-spacing:.35em;color:#a8b8ae;font:12px sans-serif">HARROW COUNTY · LAST TRANSMISSION</div><h1 style="font:normal 42px Georgia,serif;margin:24px 0">The road ends here.</h1><p>You tune the emergency set to the frequency written in the final note. For a moment, only static answers. Then a voice gives you a road number — one that does not appear on any map.</p><p>The eastern gate unlocks. Behind you, the hospital lights go out one by one. You do not look back.</p><p style="margin:32px 0;color:#a8b8ae">END OF THIS CHAPTER</p><button id="endingRestart" style="padding:12px 24px;background:#26342e;color:#e8eee8;border:1px solid #82958a;cursor:pointer">Return to the beginning</button></div>';
+document.body.appendChild(endingOverlay);
+endingOverlay.querySelector('#endingRestart').addEventListener('click', () => location.reload());
+
 const ctx = {
   toast,
   has: (k) => inventory.has(k),
   give: (k) => { inventory.add(k); renderInv(); },
   addCan: () => { cans++; renderInv(); },
   useCan: () => { if (cans <= 0) return false; cans--; renderInv(); return true; },
+  addClue: (id) => {
+    if (clues.has(id)) return false;
+    clues.add(id);
+    return true;
+  },
+  get clueCount() { return clues.size; },
+  endGame: () => {
+    if (clues.size < 3) {
+      toast(`The radio is missing information. Clues found: ${clues.size}/3.`, 5000);
+      return;
+    }
+    ended = true;
+    document.exitPointerLock();
+    endingOverlay.style.display = 'flex';
+  },
   noise: (pos, radius) => creature.hear(pos, radius),
 };
 
