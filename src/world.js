@@ -456,17 +456,17 @@ export function buildWorld(scene, sound) {
   // Waiting-room entrance door. It normally stands open so the player can move freely.
   // A night-time knock closes it; opening it deliberately breaks the room's protection.
   const safeDoorPivot = new THREE.Group();
-  safeDoorPivot.position.set(6, 0, -1.375);
+  safeDoorPivot.position.set(6, 0, 1.375);
   scene.add(safeDoorPivot);
   const safeDoorMesh = new THREE.Mesh(
     new THREE.BoxGeometry(0.22, 2.8, 2.75),
     new THREE.MeshStandardMaterial({ color: 0x343a3c, roughness: 0.72, metalness: 0.25 })
   );
-  safeDoorMesh.position.set(0, 1.4, 1.375);
+  safeDoorMesh.position.set(0, 1.4, -1.375);
   safeDoorMesh.castShadow = safeDoorMesh.receiveShadow = true;
   safeDoorPivot.add(safeDoorMesh);
-  let safeDoorAngle = Math.PI / 2;
-  let safeDoorTarget = Math.PI / 2;
+  let safeDoorAngle = -Math.PI / 2;
+  let safeDoorTarget = -Math.PI / 2;
   let safeDoorAnimating = false;
   safeDoorPivot.rotation.y = safeDoorAngle;
   const safeDoorCollider = {
@@ -477,8 +477,8 @@ export function buildWorld(scene, sound) {
     const sn = Math.abs(Math.sin(safeDoorAngle)), cs = Math.abs(Math.cos(safeDoorAngle));
     const hx = cs * 0.11 + sn * 1.375;
     const hz = sn * 0.11 + cs * 1.375;
-    const cx = 6 + Math.sin(safeDoorAngle) * 1.375;
-    const cz = -1.375 + Math.cos(safeDoorAngle) * 1.375;
+    const cx = 6 - Math.sin(safeDoorAngle) * 1.375;
+    const cz = 1.375 - Math.cos(safeDoorAngle) * 1.375;
     safeDoorCollider.minX = cx - hx;
     safeDoorCollider.maxX = cx + hx;
     safeDoorCollider.minZ = cz - hz;
@@ -489,11 +489,11 @@ export function buildWorld(scene, sound) {
     label: 'Open the door',
     done: true,
     use: (ctx, self) => {
-      if (safeDoorAnimating || safeDoorAngle > 0.01) return;
+      if (safeDoorAnimating || Math.abs(safeDoorAngle) > 0.01) return;
       self.done = true;
       safeZones[0].breached = true;
       safeZones[0].active = false;
-      safeDoorTarget = Math.PI / 2;
+      safeDoorTarget = -Math.PI / 2;
       safeDoorAnimating = true;
       safeDoorCollider.active = true;
       if (!solids.includes(safeDoorMesh)) solids.push(safeDoorMesh);
@@ -504,7 +504,7 @@ export function buildWorld(scene, sound) {
   };
   interactables.push(safeDoor);
   function knockAtSafeDoor() {
-    if (safeZones[0].breached || !lampState.lit || safeDoorAnimating || safeDoorAngle < 0.01) return false;
+    if (safeZones[0].breached || !lampState.lit || safeDoorAnimating || Math.abs(safeDoorAngle) < 0.01) return false;
     safeDoorTarget = 0;
     safeDoorAnimating = true;
     safeDoorCollider.active = true;
@@ -514,7 +514,7 @@ export function buildWorld(scene, sound) {
   function resetSafeDoor() {
     safeZones[0].breached = false;
     safeZones[0].active = lampState.lit;
-    safeDoorAngle = safeDoorTarget = Math.PI / 2;
+    safeDoorAngle = safeDoorTarget = -Math.PI / 2;
     safeDoorAnimating = false;
     safeDoorPivot.rotation.y = safeDoorAngle;
     safeDoorCollider.active = false;
@@ -564,7 +564,7 @@ export function buildWorld(scene, sound) {
         if ((dir > 0 && safeDoorAngle >= safeDoorTarget) || (dir < 0 && safeDoorAngle <= safeDoorTarget)) {
           safeDoorAngle = safeDoorTarget;
           safeDoorAnimating = false;
-          if (safeDoorAngle < 0.01) safeDoor.done = false;
+          if (Math.abs(safeDoorAngle) < 0.01) safeDoor.done = false;
           else {
             safeDoorCollider.active = false;
             const i = solids.indexOf(safeDoorMesh);
