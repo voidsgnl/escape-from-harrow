@@ -96,6 +96,58 @@ export class Sound {
     });
   }
 
+
+  /** Three hollow knocks on a nearby wooden door. */
+  knock() {
+    if (!this.ctx) return;
+    const c = this.ctx, start = c.currentTime;
+    [0, 0.28, 0.56].forEach((offset, i) => {
+      const t = start + offset;
+      const o = c.createOscillator();
+      const lp = c.createBiquadFilter();
+      const g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(i === 1 ? 92 : 78, t);
+      o.frequency.exponentialRampToValueAtTime(38, t + 0.12);
+      lp.type = 'lowpass';
+      lp.frequency.value = 240;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.22, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      o.connect(lp).connect(g).connect(this.master);
+      o.start(t);
+      o.stop(t + 0.17);
+    });
+  }
+
+  /** An indistinct, almost-human voice from the other side of the door. */
+  voice() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const lp = c.createBiquadFilter();
+    lp.type = 'bandpass';
+    lp.frequency.setValueAtTime(520, t);
+    lp.frequency.linearRampToValueAtTime(760, t + 0.8);
+    lp.frequency.linearRampToValueAtTime(430, t + 2.2);
+    lp.Q.value = 1.1;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.055, t + 0.18);
+    g.gain.setValueAtTime(0.045, t + 1.6);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 2.6);
+    lp.connect(g).connect(this.master);
+    [132, 137.5].forEach((freq, i) => {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.linearRampToValueAtTime(freq * (i ? 1.12 : 0.92), t + 1.1);
+      o.frequency.linearRampToValueAtTime(freq * 0.84, t + 2.4);
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + 2.65);
+    });
+  }
+
   blip(freq, dur = 0.2, type = 'sine', vol = 0.12, glideTo = freq) {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;
