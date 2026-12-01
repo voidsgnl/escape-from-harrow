@@ -5,8 +5,9 @@ Progress log so work can resume in any new chat. **Update this file whenever a s
 ## Status
 
 - Phases 1 to 4 are all in `main`.
-- **Owner ran the game on 2026-12-01 and reported "all correct"** for the daylight look, the character model (faces forward, animates, no console errors) and the code loading without errors.
-- Not yet explicitly confirmed by the owner: creature behaviour (Phase 2), the day/night safe room (Phase 3) and lamp fuel (Phase 4). See the playtest checklists.
+- **Owner ran the game on 2026-12-01.** Confirmed correct: daylight look, character model, no console errors. Confirmed working: the creature appears at night and reacts to footsteps, the flashlight, being close, and direct line of sight even with no light and no noise.
+- Owner's complaint: once the creature chases you there is no way to escape. **Tuned on 2026-12-01** (see "Creature tuning"); needs a retest.
+- Not yet explicitly confirmed: the safe room keeping the creature out, and lamp fuel.
 - Next phase when ready: Phase 5 (the town outside).
 
 ## Vision
@@ -28,7 +29,7 @@ A place you can't leave. By day you scavenge; when the light fades something com
 | # | Phase | Goal | Done when | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Vertical slice | Third-person controller, flashlight, post-processing, procedural audio, note -> keycard -> door | Playable in browser | **Done** |
-| 2 | Creature AI | A hunter that reacts to sound and sight, caught/retry flow, `?debug` readout | Playtested and tuned | Merged, creature behaviour **not yet confirmed** |
+| 2 | Creature AI | A hunter that reacts to sound and sight, caught/retry flow, `?debug` readout | Playtested and tuned | Detection **confirmed**; chase balance retuned, **needs retest** |
 | 3 | Day/night + safe room | Day, dusk, night, dawn cycle. Creature only active at night. Waiting room is a safe zone. | A full day cycle plays; creature can't enter the safe room; Z skips the night | Merged, daylight look **confirmed**, safe-room behaviour **not yet confirmed** |
 | 4 | Lamp fuel | Lamp needs fuel gathered by day, so you must plan for the night | Safe room goes dark if fuel runs out; fuel is found/used | Code complete, **not yet confirmed** |
 | 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | Planned |
@@ -38,9 +39,30 @@ A place you can't leave. By day you scavenge; when the light fades something com
 
 Rule of thumb: **playtest after every phase** before starting the next. Keep each phase small enough to finish in a weekend.
 
+## Creature tuning (2026-12-01)
+
+Feedback: detection works (footsteps, flashlight, close range, line of sight in the dark), but once it chases you there is no way to escape.
+
+Why: the creature ran at 4.4 and the player sprints at 4.8 with only about 4.5 s of stamina. After that the player walks at 2.3, so it always caught up, and it started running the instant it saw you.
+
+Changes:
+
+| Setting | Before | Now | Where |
+| --- | --- | --- | --- |
+| Chase speed (it can see you) | 4.4 | 4.0 | `CFG.speed.chase` in `src/creature.js` |
+| Chase speed (following your trail, no sight) | 4.4 | 3.0 | `CFG.speed.chaseBlind` |
+| Reaction pause when it first spots you | none | 0.7 s freeze + roar (skipped if you are within 2.5 m) | `CFG.reactTime` |
+| Catch distance | 0.9 | 0.85 | `CFG.catchDist` |
+| Sprint stamina drain | 0.22/s (about 4.5 s) | 0.14/s (about 7 s) | `STAMINA_DRAIN` in `src/player.js` |
+| Stamina regen | 0.15/s | 0.15/s (unchanged) | `STAMINA_REGEN` |
+
+What escaping should look like now: a sprint (4.8) beats its chase speed (4.0) and lasts about 7 s, so with the 0.7 s head start you can open roughly 8 to 9 m of gap. That is enough to reach a corner, break line of sight and make it fall back to its slower trail-following speed, or to run into the lit waiting room (it gives up at the threshold). If you run out of stamina or get cornered it still catches you. Walking away is still hopeless (2.3 vs 4.0), which is intended.
+
+If it is still too hard or now too easy, adjust these numbers first. Ideas if more help is needed: hiding spots (Phase 8), shorter `loseTime`, a flashlight flick that stuns it for a moment.
+
 ## Day and night look (confirmed correct by the owner, 2026-12-01)
 
-History: the first version of daylight did not look like daylight, because three.js divides light by pi and multiplies by the surface colour, and the walls/floors are dark grey. Fixed on 2026-11-30; the owner has now confirmed the result looks right.
+History: the first version of daylight did not look like daylight, because three.js divides light by pi and multiplies by the surface colour, and the walls/floors are dark grey. Fixed on 2026-11-30; the owner has confirmed the result looks right.
 
 In `applyDarkness(d)` in `src/main.js` (`d` = 0 day, 1 night):
 
@@ -104,24 +126,27 @@ Balance guess: one day gives 4 cans = 240 s, a night costs about 130 s, so there
 - [x] Character loader (`src/character.js`) and player integration, **confirmed working**
 - [x] Phase 4 code: lamp fuel, tank, daily fuel cans, HUD gauge, creature reacts to a dead lamp, README
 - [x] Daylight rework, **confirmed correct**
-- [ ] Owner confirms creature behaviour, safe room and lamp fuel (checklists below)
+- [x] Creature detection **confirmed working** by the owner
+- [x] Chase made escapable (speeds, head start, stamina), **needs retest**
+- [ ] Owner retests the chase: can you get away by sprinting and breaking line of sight, or reaching the lit room?
+- [ ] Owner confirms the safe room and lamp fuel (checklists below)
 - [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
 - [ ] Start Phase 5
 
 ## Playtest checklist
 
-Phase 2 (creature):
+Phase 2 (creature), retest after tuning:
 1. Open the URL with `?debug`. (The creature is dormant until night, so wait for night, or temporarily set `day`/`dusk` to a few seconds in `src/daynight.js`.)
-2. Walk normally: does it investigate within about 6 m? Sprint: within about 11 m? Crouch: only when very close?
-3. Get seen, then run: can you escape by breaking line of sight, flashlight off, or outrunning it while stamina lasts?
-4. Does it ever get stuck on a wall or prop?
-5. Does "Try again" work every time?
+2. Get spotted from far away and sprint straight away. Do you gain distance? Does it pause for a moment when it first sees you?
+3. Break line of sight around a corner. Does it slow down and lose you after a few seconds?
+4. Run to the lit waiting room. Does it give up at the threshold?
+5. Let your stamina run out. Does it catch you? (It should.)
+6. Does it ever get stuck on a wall or prop? Does "Try again" work every time?
 
 Phase 3 (day/night):
 1. At night, can you stand in the waiting room safely while the creature lurks outside? Can it ever enter or catch you there?
-2. If it chases you and you step into the waiting room, does it give up?
-3. Does Z skip the night, and does the creature vanish at dawn?
-4. Is the day long enough to fetch the keycard and get back? Is the night too boring or too short?
+2. Does Z skip the night, and does the creature vanish at dawn?
+3. Is the day long enough to fetch the keycard and get back? Is the night too boring or too short?
 
 Phase 4 (lamp fuel):
 1. Can you pick up cans (the glowing orange-brown boxes) and pour them into the tank under the lamp? Does the gauge go up?
@@ -136,7 +161,8 @@ Write results under "Playtest notes".
 ## Playtest notes
 
 - 2026-11-30 (owner): "the daylight is not actually daylight". Fixed.
-- 2026-12-01 (owner): "all correct" after checking the daylight, the character model and the console. Creature, safe room and fuel were not itemised in that report.
+- 2026-12-01 (owner): "all correct" after checking the daylight, the character model and the console.
+- 2026-12-01 (owner): the creature appears at night and responds to the flashlight and footsteps, to you being close even without noise, and to a direct line of sight even with no flashlight and no noise. When it runs after you there is no way to escape; it reaches you at a faster speed. Retuned (see "Creature tuning").
 
 ## Known risks (untested code)
 
@@ -146,6 +172,7 @@ Write results under "Playtest notes".
 - Pointer lock after "Try again" depends on the browser accepting it right after exiting lock. There is a one-time retry, then the start menu comes back.
 - Fuel cans: positions were chosen by hand. If one is unreachable or inside a prop, move it in the `fuelCans` list in `src/world.js`.
 - If the lamp dies while the creature is already at the door and you are inside, it gets in immediately. That is intended, but may feel unfair; consider a short grace period.
+- The chase numbers are reasoned, not tested. The corridors are long and straight (12 m), so line of sight is hard to break; the supply room props and the doorways are the main places to do it.
 
 ## Resume notes (for a new Claude session)
 
@@ -165,3 +192,4 @@ Write results under "Playtest notes".
 - 2026-11-29: Owner added 18 character GLBs + Textures, confirmed CC0. Wrote `src/character.js` and wired it into `player.js` (`?char`, `?flip`, `?char=none`).
 - 2026-11-30: Phase 4 built: lamp fuel, fuel tank and cans (respawn daily), HUD gauge, creature enters when the lamp is out, Z needs enough fuel. Daylight reworked after the owner said it did not look like daylight.
 - 2026-12-01: Owner removed 15 unused characters (kept a, b, c). Owner ran the game and reported "all correct" (daylight, character, console).
+- 2026-12-01: Owner confirmed creature detection works but said the chase is inescapable. Tuned: chase 4.0, trail speed 3.0, 0.7 s reaction pause, catch 0.85, sprint stamina about 7 s. Awaiting retest.
