@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const WALL_H = 3.2;
+const WALL_H = 3.7; // Raise the ceiling and extend the walls to meet it.
 
 // Phase 4: the waiting room's lamp burns fuel (seconds of light). Tune these while playtesting.
 const LAMP = {
