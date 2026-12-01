@@ -12,6 +12,7 @@ const _right = new THREE.Vector3();
 const _origin = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
+const _desired = new THREE.Vector3();
 
 // The simple box character. Used until a model loads, and as a fallback if loading fails.
 function makeRig() {
@@ -200,9 +201,9 @@ export class Player {
     _origin.set(this.pos.x, 1.5 - this.crouch * 0.4, this.pos.z);
     _dir.set(sy * cp, sp, cy * cp);
 
-    const desired = _right.clone().multiplyScalar(0.65).addScaledVector(_dir, CAM_DIST);
-    const rayLength = desired.length();
-    this.ray.set(_origin, desired.clone().normalize());
+    _desired.copy(_right).multiplyScalar(0.65).addScaledVector(_dir, CAM_DIST);
+    const rayLength = _desired.length();
+    this.ray.set(_origin, _desired).ray.direction.normalize();
     this.ray.far = rayLength;
     const hits = this.ray.intersectObjects(this.world.solids, false);
     const CAMERA_CLEARANCE = 0.2;
@@ -215,7 +216,7 @@ export class Player {
     if (allowedFactor < this.camFactor) this.camFactor = allowedFactor;
     else this.camFactor += (allowedFactor - this.camFactor) * Math.min(1, dt * 4);
 
-    this.camera.position.copy(_origin).addScaledVector(desired, this.camFactor);
+    this.camera.position.copy(_origin).addScaledVector(_desired, this.camFactor);
     this.camera.lookAt(_origin);
 
     // Flashlight leaves the shoulder and aims where the crosshair points
