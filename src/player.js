@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { loadCharacter } from './character.js';
 
 const WALK = 2.3, SPRINT = 4.8, CROUCH = 1.2, RADIUS = 0.35, CAM_DIST = 3.4;
+const STAMINA_DRAIN = 0.14;   // per second while sprinting: a full bar lasts about 7 s
+const STAMINA_REGEN = 0.15;   // per second otherwise: about 6.5 s to refill
 const LIGHT_INTENSITY = 70;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -65,7 +67,7 @@ export class Player {
     scene.add(this.rig.group);
 
     // Swap in a real model from public/models/ once it has loaded.
-    //   ?char=b      use models/character-b.glb instead of character-a.glb (letters a to z)
+    //   ?char=b      use models/character-b.glb instead of character-a.glb (any letter whose file exists)
     //   ?char=none   keep the box character
     //   ?flip        turn the model around if it walks backwards
     this.model = null;
@@ -130,7 +132,7 @@ export class Player {
     if (this.stamina <= 0.02) this.tired = true;
     if (this.stamina > 0.3) this.tired = false;
     const sprint = len > 0 && !wantCrouch && !this.tired && (k.has('ShiftLeft') || k.has('ShiftRight'));
-    this.stamina = clamp(this.stamina + (sprint ? -0.22 : 0.15) * dt, 0, 1);
+    this.stamina = clamp(this.stamina + (sprint ? -STAMINA_DRAIN : STAMINA_REGEN) * dt, 0, 1);
 
     const speed = sprint ? SPRINT : wantCrouch ? CROUCH : WALK;
     const a = 1 - Math.exp(-10 * dt);
