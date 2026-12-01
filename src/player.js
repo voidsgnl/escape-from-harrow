@@ -100,21 +100,33 @@ export class Player {
 
   collide() {
     const p = this.pos;
-    for (const c of this.world.colliders) {
-      if (c.active === false) continue;
-      const cx = clamp(p.x, c.minX, c.maxX), cz = clamp(p.z, c.minZ, c.maxZ);
-      const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
-      if (d2 >= RADIUS * RADIUS) continue;
-      if (d2 > 1e-8) {
-        const d = Math.sqrt(d2), push = RADIUS - d;
-        p.x += (dx / d) * push;
-        p.z += (dz / d) * push;
-      } else {
-        p.x += RADIUS; // fully inside: nudge out
+    // Iterative circle-vs-rectangle resolution; when the centre is embedded,
+    // choose the nearest face rather than always pushing along positive X.
+    for (let pass = 0; pass < 3; pass++) {
+      let changed = false;
+      for (const c of this.world.colliders) {
+        if (c.active === false) continue;
+        const cx = clamp(p.x, c.minX, c.maxX), cz = clamp(p.z, c.minZ, c.maxZ);
+        const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+        if (d2 >= RADIUS * RADIUS) continue;
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2), push = RADIUS - d;
+          p.x += dx / d * push; p.z += dz / d * push;
+        } else {
+          const faces = [
+            { d: p.x - c.minX, x: c.minX - RADIUS, z: p.z },
+            { d: c.maxX - p.x, x: c.maxX + RADIUS, z: p.z },
+            { d: p.z - c.minZ, x: p.x, z: c.minZ - RADIUS },
+            { d: c.maxZ - p.z, x: p.x, z: c.maxZ + RADIUS },
+          ];
+          faces.sort((a, b) => a.d - b.d);
+          p.x = faces[0].x; p.z = faces[0].z;
+        }
+        changed = true;
       }
+      if (!changed) break;
     }
   }
-
   update(dt, input, sound) {
     const k = input.keys;
     this.yaw -= input.mx * 0.0022;
