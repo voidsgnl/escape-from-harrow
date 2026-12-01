@@ -198,7 +198,7 @@ export class Creature {
     for (const b of this.blockers) if (b.zone) b.active = b.src.active !== false;
   }
 
-  /** Start hunting: appear at the waypoint farthest from `from` (usually the player). */
+  /** Start hunting just outside the player's safe room, rather than at the far end of the map. */
   activate(from) {
     this.active = true;
     this.reset(from);
@@ -215,12 +215,12 @@ export class Creature {
     this.rig.group.visible = false;
   }
 
-  /** Put it back at the waypoint farthest from `from` and calm it down. */
+  /** Put it at the nearest reachable waypoint outside the safe room and calm it down. */
   reset(from = { x: -4, z: 3 }) {
-    let best = this.nav.nodes[0], bd = -1;
+    let best = this.nav.nodes[0], bd = Infinity;
     for (const n of this.nav.nodes) {
       const d = Math.hypot(n.x - from.x, n.z - from.z);
-      if (d > bd) { bd = d; best = n; }
+      if (d < bd) { bd = d; best = n; }
     }
     this.pos.set(best.x, 0, best.z);
     this.face = Math.PI / 2;
