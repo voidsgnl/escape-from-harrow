@@ -5,7 +5,7 @@ Progress log so work can resume in any new chat. **Update this file whenever a s
 ## Status
 
 - Phases 1 to 4 are all in `main`. Phases 2, 3 and 4 are code complete but **untested** (nobody has run them yet).
-- Player character: loader written, uses the owner's `character-*.glb` models (CC0). **Untested**, clip names unknown until someone opens the console.
+- Player character: loader written, uses the owner's `character-*.glb` models (CC0). Three characters are kept (a, b, c). **Untested**, clip names unknown until someone opens the console.
 - Daylight look was reworked after the owner said day did not look like daylight (see "Day and night look"). **Needs another look in the browser.**
 - **Next step for a human: run the game** (checklists below). Stacking more untested phases is risky, so the next phase (5, the town outside) should wait for a playtest.
 
@@ -32,7 +32,7 @@ A place you can't leave. By day you scavenge; when the light fades something com
 | 3 | Day/night + safe room | Day, dusk, night, dawn cycle. Creature only active at night. Waiting room is a safe zone. | A full day cycle plays; creature can't enter the safe room; Z skips the night | Merged, **untested** |
 | 4 | Lamp fuel | Lamp needs fuel gathered by day, so you must plan for the night | Safe room goes dark if fuel runs out; fuel is found/used | Code complete, **untested** |
 | 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | Planned |
-| 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. Possible human-form disguise with learnable tells (reuse another `character-*.glb`). | A knock/voice event that can kill you if you open | Planned |
+| 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. Possible human-form disguise with learnable tells (use `character-b` or `c`). | A knock/voice event that can kill you if you open | Planned |
 | 7 | Mystery and ending | Notes/clues that hint at why the town exists; a real way out (or a real ending) | A playable start-to-finish run | Planned |
 | 8 | Look, sound, polish | PS1-style look or real models, spatial audio, hiding spots, first-person camera test, quality settings, FPS counter, menus | Ready to share (itch.io / Pages) | Planned |
 
@@ -89,9 +89,9 @@ Balance guess: one day gives 4 cans = 240 s, a night costs about 130 s, so there
 
 ## Player model (done, needs verification)
 
-- Owner added 18 characters `public/models/character-a.glb` to `character-r.glb` plus `public/models/Textures/` (looks like Kenney's blocky character pack; owner confirmed CC0, recorded in `CREDITS.md`).
+- Owner added 18 characters (looks like Kenney's blocky character pack; owner confirmed CC0, recorded in `CREDITS.md`), then **removed all but `character-a`, `character-b`, `character-c`** (each with its `Textures/texture-x.png`) on 2026-12-01. `a` is the player, `b` is reserved for the creature's human disguise (Phase 6), `c` is a spare.
 - `src/character.js`: `loadCharacter(url, { flip })` loads the GLB with `GLTFLoader`, rescales to 1.75 m, stands it on the floor, matches clips by name (`idle`, `walk`, `sprint|run`, `crouch`), crossfades, scales walk/run playback with speed, squashes slightly if there is no crouch clip. Logs the clip names as `[character] ... animations: [...]`.
-- `src/player.js`: loads `character-a.glb` by default. `?char=b` picks another letter, `?char=none` keeps the old box character, `?flip` turns the model around. The box character is shown until the model loads and stays if loading fails.
+- `src/player.js`: loads `character-a.glb` by default. `?char=b` picks another letter (only if the file exists), `?char=none` keeps the old box character, `?flip` turns the model around. The box character is shown until the model loads and stays if loading fails.
 - **Not done / unknown:** the real clip names (check the console), whether the model faces the right way (`?flip`), whether the flashlight should attach to a hand bone (currently still at the shoulder), whether these blocky characters look human enough for the owner.
 - If the clip names don't match, update the regexes in `src/character.js` (`find(/walk/i)` etc.).
 
@@ -101,7 +101,7 @@ Balance guess: one day gives 4 cans = 240 s, a night costs about 130 s, so there
 - [x] `package-lock.json` (owner), MIT `LICENSE`
 - [x] Phases documented
 - [x] Phase 3 code: `daynight.js`, safe zones, creature active flag, clock HUD
-- [x] `public/models/` with 18 characters (owner), `CREDITS.md` (CC0 confirmed)
+- [x] `public/models/` with characters, `CREDITS.md` (CC0 confirmed), trimmed to a, b, c
 - [x] Character loader (`src/character.js`) and player integration
 - [x] Phase 4 code: lamp fuel, tank, daily fuel cans, HUD gauge, creature reacts to a dead lamp, README
 - [x] Daylight rework (owner said day did not look like daylight)
@@ -121,7 +121,7 @@ Character:
 1. Open the game and the browser console. Is there a `[character] ... animations:` line? Any red errors?
 2. Does the character face the direction it walks? If it walks backwards, add `?flip` to the URL.
 3. Do idle, walk, sprint and crouch animate? If something doesn't, send the clip names from the console.
-4. Try `?char=b`, `?char=c`... and pick the one you like.
+4. Try `?char=b` and `?char=c`.
 
 Phase 2 (creature):
 1. `npm install && npm run dev`, open the URL with `?debug`. Check the browser console for errors first.
@@ -158,7 +158,7 @@ Write results under "Playtest notes".
 - The first night may feel empty if the creature spawns far away. Its `huntBias` makes it drift toward the door.
 - The dusk siren uses `setTimeout`, so pausing during the siren can leave a late tone.
 - Pointer lock after "Try again" depends on the browser accepting it right after exiting lock. There is a one-time retry, then the start menu comes back.
-- Character: the model's facing, clip names and scale were guessed (glTF models usually face +Z, so the loader turns them 180 degrees). The 17 unused characters are still copied into every build.
+- Character: the model's facing, clip names and scale were guessed (glTF models usually face +Z, so the loader turns them 180 degrees).
 - Fuel cans: positions were chosen by hand. If one is unreachable or inside a prop, move it in the `fuelCans` list in `src/world.js`.
 - If the lamp dies while the creature is already at the door and you are inside, it gets in immediately. That is intended, but may feel unfair; consider a short grace period.
 
@@ -168,7 +168,7 @@ Write results under "Playtest notes".
 - Commit directly to `main` (owner's request).
 - The GitHub token **cannot create files under `.github/workflows`**. Don't retry; ask the owner.
 - `push_files` failed in earlier sessions. Use `create_or_update_file` **one file at a time**, passing the current `sha` when updating (read it with `get_file_contents`, a directory listing also shows shas).
-- Claude cannot upload binary files (models, audio) to the repo and cannot inspect them; the owner adds them and reports what the console prints.
+- Claude cannot upload or delete binary files (models, audio) and cannot inspect them; the owner adds/removes them and reports what the console prints.
 - Network is off in the Claude sandbox, so nothing here has been run or built.
 - Conventions: Three.js ^0.170, Vite, plain JS modules, no framework. Player forward vector is `(-sin(face), -cos(face))`. Never change the number of three.js lights at runtime (change intensity instead). Remember three.js light units: dark surfaces need large light intensities (several units) to look lit.
 
@@ -180,3 +180,4 @@ Write results under "Playtest notes".
 - 2026-11-29: Owner added 18 character GLBs + Textures, confirmed CC0. Wrote `src/character.js` and wired it into `player.js` (`?char`, `?flip`, `?char=none`).
 - 2026-11-30: Phase 4 built: lamp fuel, fuel tank and cans (respawn daily), HUD gauge, creature enters when the lamp is out, Z needs enough fuel. README and TRACK updated. Awaiting playtest.
 - 2026-11-30: Owner: daylight does not look like daylight. Reworked: stronger ambient, added sky and sun lights (intensity 0 at night), brighter exposure, bloom and grade fade by day. Awaiting the owner's next look.
+- 2026-12-01: Owner removed 15 unused characters (kept a, b, c and their textures). Updated `CREDITS.md`, `README.md`, `public/models/README.md` and this file.
