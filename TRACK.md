@@ -76,7 +76,7 @@ In `applyDarkness(d)` in `src/main.js` (`d` = 0 day, 1 night):
 | Fog | colour `0xa9b8ba`, density 0.012 | colour `0x040608`, density 0.05 |
 | Grade shader (`dark` uniform) | warm, slightly saturated, light vignette, little grain | cold, desaturated, heavy vignette, more grain |
 
-All three scene lights always exist (never add or remove a light at runtime, only change intensity). The ceiling material in `src/world.js` is very dark (`0x1b2022`); lighten it if that ever bothers the owner.
+All three scene lights always exist (never add or remove a light at runtime, only change intensity). The ceiling in `src/world.js` now uses a repeating, lightly weathered panel texture with a brighter neutral material so it reads as a physical ceiling in daylight and under lamps.
 
 ## Phase 4 design (implemented)
 
