@@ -194,24 +194,28 @@ export class Player {
   updateCamera(dt, sy, cy) {
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     _right.set(cy, 0, -sy);
-    _origin.set(this.pos.x, 1.5 - this.crouch * 0.4, this.pos.z).addScaledVector(_right, 0.65);
+    // Keep the ray origin at the player's centre, not at the shoulder offset.
+    // The shoulder point can cross a wall when the player hugs it and rotates,
+    // causing the ray to start outside the building and miss the wall entirely.
+    _origin.set(this.pos.x, 1.5 - this.crouch * 0.4, this.pos.z);
     _dir.set(sy * cp, sp, cy * cp);
 
-    // Pull the camera in when walls or props are behind the player
-    this.ray.set(_origin, _dir);
-    this.ray.far = CAM_DIST + 0.3;
+    const desired = _right.clone().multiplyScalar(0.65).addScaledVector(_dir, CAM_DIST);
+    const rayLength = desired.length();
+    this.ray.set(_origin, desired.clone().normalize());
+    this.ray.far = rayLength;
     const hits = this.ray.intersectObjects(this.world.solids, false);
-    // Keep the camera in front of the wall surface. A 0.5 m minimum can push the
-    // camera through nearby walls when the player turns close to a corner.
-    const CAMERA_CLEARANCE = 0.18;
-    const MIN_CAMERA_DIST = 0.12;
-    const allowed = hits.length
-      ? Math.max(MIN_CAMERA_DIST, hits[0].distance - CAMERA_CLEARANCE)
-      : CAM_DIST;
-    if (allowed < this.camDist) this.camDist = allowed;
-    else this.camDist += (allowed - this.camDist) * Math.min(1, dt * 3);
+    const CAMERA_CLEARANCE = 0.2;
+    const allowedFactor = hits.length
+      ? clamp((hits[0].distance - CAMERA_CLEARANCE) / rayLength, 0.04, 1)
+      : 1;
 
-    this.camera.position.copy(_origin).addScaledVector(_dir, this.camDist);
+    // Pull in immediately when an obstruction appears; ease back out when clear.
+    if (this.camFactor === undefined) this.camFactor = 1;
+    if (allowedFactor < this.camFactor) this.camFactor = allowedFactor;
+    else this.camFactor += (allowedFactor - this.camFactor) * Math.min(1, dt * 4);
+
+    this.camera.position.copy(_origin).addScaledVector(desired, this.camFactor);
     this.camera.lookAt(_origin);
 
     // Flashlight leaves the shoulder and aims where the crosshair points
