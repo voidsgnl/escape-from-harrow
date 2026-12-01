@@ -126,7 +126,7 @@ export function buildWorld(scene, sound) {
   H(-6, 6, -5); H(-6, 6, 5); V(-5, 5, -6); V(-5, -1.5, 6); V(1.5, 5, 6);
   H(6, 18, -1.5); H(6, 18, 1.5);
   H(18, 28, -5); H(18, 28, 5); V(-5, -1.5, 18); V(1.5, 5, 18); V(-5, -1.5, 28); V(1.5, 5, 28);
-  H(28, 31, -1.5); H(28, 31, 1.5); V(-1.5, 1.5, 31);
+  H(28, 31, -1.5); H(28, 31, 1.5); V(-1.5, -0.95, 31); V(0.95, 1.5, 31);
 
   // ---- Lamp fuel -----------------------------------------------------------------------
   // The waiting room is only safe while its lamp has fuel. main.js burns fuel at dusk, night
@@ -278,8 +278,8 @@ export function buildWorld(scene, sound) {
   const fuelCans = [
     { x: -4.5, z: 0.5 },   // one in the waiting room, for the first evening
     { x: 24.7, z: -3.6 },  // supply room
-    { x: 19.3, z: 1.5 },
-    { x: 26.8, z: -1.8 },
+    { x: 36.2, z: 8.3 },   // town sidewalk, north side
+    { x: 53.8, z: -8.8 },  // town sidewalk, south side
   ].map((p) => {
     const m = box(0.26, 0.32, 0.18, canMat, p.x, 0.16, p.z, { solid: false });
     const it = {
@@ -310,6 +310,60 @@ export function buildWorld(scene, sound) {
     drawerCollider.minZ = cabinetZ - 0.43;
     drawerCollider.maxZ = cabinetZ + 0.19;
   }
+
+
+  // ---- Phase 5: Harrow town street ------------------------------------------------------
+  // The opening in the east wall leads to an outdoor street. The asphalt forms a loop around
+  // the abandoned central building; perimeter fences and buildings keep the player in Harrow.
+  const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x242827, roughness: 0.98 });
+  const pavementMat = new THREE.MeshStandardMaterial({ color: 0x77766e, roughness: 0.95 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xb5aa83, roughness: 0.9 });
+  const brickMat = new THREE.MeshStandardMaterial({ color: 0x55514a, roughness: 0.96 });
+  const darkWindowMat = new THREE.MeshStandardMaterial({ color: 0x101719, roughness: 0.7, metalness: 0.15 });
+  // Ground is deliberately open to the sky: no outdoor ceiling or room light is added.
+  box(28, 0.12, 28, asphaltMat, 45, -0.08, 0, { solid: false });
+  box(28, 0.08, 2.2, pavementMat, 45, 0.015, -10.4, { solid: false });
+  box(28, 0.08, 2.2, pavementMat, 45, 0.015, 10.4, { solid: false });
+  // Faded centre markings, broken into short sections.
+  for (let x = 33; x < 57; x += 5) {
+    box(2.2, 0.012, 0.09, lineMat, x, -0.012, 0, { solid: false });
+  }
+
+  // A boarded-up shop at the centre creates the island around which the street loops.
+  box(7.2, 5.2, 7.2, brickMat, 46, 2.6, 0, { collide: true });
+  // Front-facing boarded windows and a faded sign.
+  for (const z of [-2.25, 2.25]) {
+    box(0.06, 1.15, 1.45, darkWindowMat, 42.36, 3.1, z, { solid: false });
+    box(0.08, 0.12, 1.6, pavementMat, 42.3, 3.72, z, { solid: false });
+  }
+  box(0.08, 0.42, 3.2, lineMat, 42.3, 4.45, 0, { solid: false });
+  // A second low building on the north side and a derelict house to the south.
+  box(5.4, 4.2, 4.4, brickMat, 38.3, 2.1, -8.1, { collide: true });
+  box(5.8, 4.8, 4.8, new THREE.MeshStandardMaterial({ color: 0x494d49, roughness: 0.96 }), 53.2, 2.4, 7.9, { collide: true });
+  // Dark windows on the side buildings.
+  for (const p of [{ x: 35.55, z: -8.1 }, { x: 50.25, z: 7.9 }]) {
+    box(0.05, 1.05, 1.25, darkWindowMat, p.x, 2.6, p.z, { solid: false });
+  }
+
+  // Low perimeter fences mark the edge of the playable town without looking like invisible walls.
+  box(28, 1.2, 0.18, brickMat, 45, 0.6, -13.9, { collide: true });
+  box(28, 1.2, 0.18, brickMat, 45, 0.6, 13.9, { collide: true });
+  box(0.18, 1.2, 28, brickMat, 59, 0.6, 0, { collide: true });
+  // The west boundary is the hospital wall; its doorway is the only way into the street.
+  // A few debris props give the otherwise empty road scale and useful line-of-sight breaks.
+  prop(34.2, -5.6, 1.0, 0.65, 0.75, 0x45433b);
+  prop(54.8, -5.8, 1.3, 0.8, 0.8, 0x393c39);
+  prop(54.1, 10.1, 0.8, 0.55, 0.7, 0x51483b);
+
+  // Waypoints on both sides of the central block form a continuous loop back to the hospital.
+  const townWaypoints = [
+    { x: 32.5, z: 0 }, { x: 35.5, z: 0 },
+    { x: 38.5, z: 4.8 }, { x: 41, z: 7.0 }, { x: 46, z: 7.0 },
+    { x: 51, z: 7.0 }, { x: 55.5, z: 4.8 }, { x: 56, z: 0 },
+    { x: 55.5, z: -4.8 }, { x: 51, z: -7.0 }, { x: 46, z: -7.0 },
+    { x: 41, z: -7.0 }, { x: 38.5, z: -4.8 }, { x: 35.5, z: 0 },
+  ];
+  waypoints.push(...townWaypoints);
 
   // Creature patrol waypoints (x, z). The creature links any two that have a clear straight
   // line between them, so keep each point at least 0.5 m away from walls and props.
