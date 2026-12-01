@@ -32,12 +32,26 @@ A place you can't leave. By day you scavenge; when the light fades something com
 | 2 | Creature AI | A hunter that reacts to sound and sight, caught/retry flow, `?debug` readout | Playtested and tuned | Detection **confirmed**; chase balance retuned, **needs retest** |
 | 3 | Day/night + safe room | Day, dusk, night, dawn cycle. Creature only active at night. Waiting room is a safe zone. | A full day cycle plays; creature can't enter the safe room; Z skips the night | Merged, daylight look **confirmed**, safe-room behaviour **not yet confirmed** |
 | 4 | Lamp fuel | Lamp needs fuel gathered by day, so you must plan for the night | Safe room goes dark if fuel runs out; fuel is found/used | Code complete, **not yet confirmed** |
-| 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | Planned |
+| 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | **First street slice added; needs playtest** |
 | 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. Possible human-form disguise with learnable tells (use `character-b` or `c`). | A knock/voice event that can kill you if you open | Planned |
 | 7 | Mystery and ending | Notes/clues that hint at why the town exists; a real way out (or a real ending) | A playable start-to-finish run | Planned |
 | 8 | Look, sound, polish | PS1-style look or real models, spatial audio, hiding spots, first-person camera test, quality settings, FPS counter, menus | Ready to share (itch.io / Pages) | Planned |
 
 Rule of thumb: **playtest after every phase** before starting the next. Keep each phase small enough to finish in a weekend.
+
+## Phase 5: The town outside (first slice, 2026-12-01)
+
+Added the first outdoor area beyond the hospital exit:
+
+- Open-air asphalt street with faded centre markings and raised pavements.
+- A central boarded-up shop creates a road loop, with two additional derelict building shells.
+- Low perimeter walls/fences keep the player inside the playable town; the hospital doorway is the entrance.
+- Debris props create cover and break long sight lines.
+- Creature waypoints continue from the hospital exit and run around both sides of the central building.
+- Two daily fuel pickups are now outdoors, on the north and south pavements; the existing four world pickup positions remain four.
+- Outdoor ground has no ceiling, and the existing day/night lighting and fog apply to it.
+
+Playtest required: unlock the hospital exit, walk outside, follow the road around the shop and back, check collision at fences/buildings, collect both outdoor cans, and test whether the creature can navigate the loop at night. This is the first street slice, not the finished town.
 
 ## Environmental scavenging (2026-12-01)
 
