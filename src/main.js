@@ -112,6 +112,10 @@ function applyDarkness(d) {
 }
 applyDarkness(0);
 
+let doorEventElapsed = 0;
+let doorEventDelay = 24;
+let doorEventPlayed = false;
+
 // Three slow tones: the dusk warning
 function siren() {
   [0, 1.6, 3.2].forEach((s) => setTimeout(() => sound.blip(300, 1.4, 'triangle', 0.12, 440), s * 1000));
@@ -119,6 +123,9 @@ function siren() {
 
 dn.onPhase = (phase, day) => {
   if (phase === 'day') {
+    world.resetSafeDoor();
+    doorEventElapsed = 0;
+    doorEventPlayed = false;
     dn.setLengths(currentLevel());
     applyCreatureLevel(currentLevel());
   }
@@ -126,10 +133,16 @@ dn.onPhase = (phase, day) => {
     toast('The light is fading. Get back to the waiting room.', 7000);
     siren();
   } else if (phase === 'night') {
+    doorEventElapsed = 0;
+    doorEventDelay = 20 + Math.random() * 14;
+    doorEventPlayed = false;
     creature.activate(player.pos);
     sound.growl(0.35);
     toast('Night. Stay in the light.', 6000);
   } else if (phase === 'dawn') {
+    world.resetSafeDoor();
+    doorEventElapsed = 0;
+    doorEventPlayed = false;
     creature.deactivate();
     toast('Dawn. It has gone back into the dark, for now.', 6000);
   } else if (phase === 'day') {
@@ -223,6 +236,9 @@ function resetRun() {
   player.tired = false;
   player.crouch = 0;
   if (!player.lightOn) player.toggleLight();
+  world.resetSafeDoor();
+  doorEventElapsed = 0;
+  doorEventPlayed = false;
   creature.reset();   // keeps its active/dormant state and restores its night patrol position
   dreadLevel = 0;
 }
@@ -297,6 +313,16 @@ function frame() {
   const t = clock.elapsedTime;
   if (locked && !dead) {
     dn.update(dt);                       // time only passes while you are playing
+    if (dn.phase === 'night' && !doorEventPlayed && world.lamp.lit &&
+        world.inSafe(player.pos.x, player.pos.z)) {
+      doorEventElapsed += dt;
+      if (doorEventElapsed >= doorEventDelay && world.knockAtSafeDoor()) {
+        doorEventPlayed = true;
+        sound.knock();
+        setTimeout(() => sound.voice(), 850);
+        toast('A voice outside: "I know you are in there. Please, open up."', 7500);
+      }
+    }
     world.lamp.burn(dt * currentLevel().burn, dn.phase !== 'day');   // the lamp burns fuel from dusk until dawn
     player.update(dt, input, sound);
     input.mx = input.my = 0;
