@@ -263,7 +263,22 @@ const ctx = {
 };
 
 let nearest = null;
-function interact() { if (nearest) nearest.use(ctx, nearest); }
+const interactionRay = new THREE.Raycaster();
+const interactionOrigin = new THREE.Vector3();
+const interactionTarget = new THREE.Vector3();
+function hasInteractionSight(it) {
+  interactionOrigin.set(player.pos.x, 1.35 - player.crouch * 0.3, player.pos.z);
+  interactionTarget.set(it.pos.x, 0.9, it.pos.z);
+  const offset = interactionTarget.sub(interactionOrigin);
+  const distance = offset.length();
+  if (distance < 0.001) return true;
+  interactionRay.set(interactionOrigin, offset.normalize());
+  interactionRay.far = Math.max(0, distance - 0.25);
+  return interactionRay.intersectObjects(world.solids, false).length === 0;
+}
+function interact() {
+  if (nearest && hasInteractionSight(nearest)) nearest.use(ctx, nearest);
+}
 
 // Open the page with ?debug to see what the creature is doing
 const dbg = location.search.includes('debug') ? $('dbg') : null;
@@ -296,7 +311,7 @@ function frame() {
   for (const it of world.interactables) {
     if (it.done) continue;
     const d = Math.hypot(it.pos.x - player.pos.x, it.pos.z - player.pos.z);
-    if (d < best) { best = d; nearest = it; }
+    if (d < best && hasInteractionSight(it)) { best = d; nearest = it; }
   }
   let promptText = nearest ? `E  ${nearest.label}` : '';
   if (!promptText && dn.phase === 'night' && world.inSafe(player.pos.x, player.pos.z)) promptText = 'Z  Wait for dawn';
