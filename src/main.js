@@ -268,7 +268,7 @@ const interactionOrigin = new THREE.Vector3();
 const interactionTarget = new THREE.Vector3();
 function hasInteractionSight(it) {
   interactionOrigin.set(player.pos.x, 1.35 - player.crouch * 0.3, player.pos.z);
-  interactionTarget.set(it.pos.x, 0.9, it.pos.z);
+  interactionTarget.set(it.pos.x, 1.2, it.pos.z);
   const offset = interactionTarget.sub(interactionOrigin);
   const distance = offset.length();
   if (distance < 0.001) return true;
