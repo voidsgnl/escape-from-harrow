@@ -9,6 +9,7 @@ import { Player } from './player.js';
 import { Creature } from './creature.js';
 import { DayNight } from './daynight.js';
 import { Sound } from './sound.js';
+import { levelFor, applyCreatureLevel } from './levels.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,6 +46,9 @@ scene.updateMatrixWorld(true);
 const player = new Player(scene, camera, world);
 const creature = new Creature(scene, world, sound);   // dormant until night
 const dn = new DayNight();
+const currentLevel = () => levelFor(dn.dayCount);
+dn.setLengths(currentLevel());
+applyCreatureLevel(currentLevel());
 
 // The creature hears every footstep: crouching is quiet, walking is moderate, sprinting is loud.
 sound.onNoise = (v, crouch) => creature.hear(player.pos, crouch ? 2 : 1.5 + 9.5 * v);
@@ -114,6 +118,10 @@ function siren() {
 }
 
 dn.onPhase = (phase, day) => {
+  if (phase === 'day') {
+    dn.setLengths(currentLevel());
+    applyCreatureLevel(currentLevel());
+  }
   if (phase === 'dusk') {
     toast('The light is fading. Get back to the waiting room.', 7000);
     siren();
@@ -165,7 +173,7 @@ function waitForDawn() {
     toast("The lamp won't last until dawn. Refuel it first.", 5000);
     return;
   }
-  world.lamp.burn(need);
+  world.lamp.burn(nightFuel);
   dn.skipToDawn();
 }
 
@@ -272,7 +280,7 @@ function frame() {
   const t = clock.elapsedTime;
   if (locked && !dead) {
     dn.update(dt);                       // time only passes while you are playing
-    world.lamp.burn(dt, dn.phase !== 'day');   // the lamp burns fuel from dusk until dawn
+    world.lamp.burn(dt * currentLevel().burn, dn.phase !== 'day');   // the lamp burns fuel from dusk until dawn
     player.update(dt, input, sound);
     input.mx = input.my = 0;
     creature.update(dt, player);
