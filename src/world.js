@@ -502,6 +502,7 @@ export function buildWorld(scene, sound) {
       ctx.toast('The door swings open. Something is standing right outside.', 6500);
     },
   };
+  interactables.push(safeDoor);
   function knockAtSafeDoor() {
     if (safeZones[0].breached || !lampState.lit || safeDoorAnimating || safeDoorAngle < 0.01) return false;
     safeDoorTarget = 0;
