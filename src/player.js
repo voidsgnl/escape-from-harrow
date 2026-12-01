@@ -203,7 +203,8 @@ export class Player {
 
     _desired.copy(_right).multiplyScalar(0.65).addScaledVector(_dir, CAM_DIST);
     const rayLength = _desired.length();
-    this.ray.set(_origin, _desired).ray.direction.normalize();
+    _desired.normalize();
+    this.ray.set(_origin, _desired);
     this.ray.far = rayLength;
     const hits = this.ray.intersectObjects(this.world.solids, false);
     const CAMERA_CLEARANCE = 0.2;
