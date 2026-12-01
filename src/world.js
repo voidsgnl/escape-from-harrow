@@ -182,6 +182,55 @@ export function buildWorld(scene, sound) {
   // Exit alcove: dim red emergency light
   lamp(29.6, 0, 0xff3322, 3, 0.4);
 
+  // Supply cabinet: one drawer can be opened to reveal an extra fuel can.
+  // The drawer slides out toward the room; its collider follows it while moving.
+  const cabinetMat = new THREE.MeshStandardMaterial({ color: 0x34312b, roughness: 0.88 });
+  const drawerMat = new THREE.MeshStandardMaterial({ color: 0x51483b, roughness: 0.82 });
+  const cabinetX = 25.2, cabinetZ = 4.15;
+  box(1.8, 1.25, 0.8, cabinetMat, cabinetX, 0.625, cabinetZ, { collide: true });
+  const drawer = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.32, 0.62), drawerMat);
+  drawer.position.set(cabinetX, 0.92, cabinetZ - 0.12);
+  drawer.castShadow = drawer.receiveShadow = true;
+  scene.add(drawer);
+  solids.push(drawer);
+  const drawerCollider = {
+    minX: cabinetX - 0.675, maxX: cabinetX + 0.675,
+    minZ: cabinetZ - 0.43, maxZ: cabinetZ + 0.19, top: 1.08, active: true,
+  };
+  colliders.push(drawerCollider);
+  const knob = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0x9b8965, metalness: 0.65, roughness: 0.35 })
+  );
+  knob.position.set(cabinetX, 0.92, cabinetZ - 0.45);
+  scene.add(knob);
+  const drawerCan = box(0.26, 0.32, 0.18, canMat, cabinetX, 0.72, cabinetZ - 0.18, { solid: false });
+  drawerCan.mesh.visible = false;
+  let drawerOpen = false;
+  let drawerOffset = 0;
+  let drawerAnimating = false;
+  const drawerItem = {
+    pos: new THREE.Vector3(cabinetX, 0, cabinetZ - 0.72),
+    label: 'Open the supply drawer',
+    use: (ctx, self) => {
+      if (!drawerOpen) {
+        drawerOpen = true;
+        drawerAnimating = true;
+        self.label = 'Take the fuel can';
+        sound.blip(180, 0.22, 'triangle', 0.08, 120);
+        ctx.noise?.({ x: cabinetX, z: cabinetZ }, 3.5);
+        ctx.toast('The drawer scrapes open. Something is inside.');
+      } else {
+        self.done = true;
+        drawerCan.mesh.visible = false;
+        ctx.addCan();
+        sound.blip(520, 0.12, 'square', 0.06, 380);
+        ctx.toast('You find a fuel can in the drawer.');
+      }
+    },
+  };
+  interactables.push(drawerItem);
+
   // Fuel cans: they turn up again at the start of every day (see respawnCans). No new lights,
   // just a faint glow on the material, so the light count never changes.
   const canMat = new THREE.MeshStandardMaterial({ color: 0x8c3a22, emissive: 0x4a1a0c, emissiveIntensity: 1.2, roughness: 0.6 });
@@ -207,6 +256,16 @@ export function buildWorld(scene, sound) {
   });
   function respawnCans() {
     for (const c of fuelCans) { c.done = false; c.mesh.visible = true; }
+    drawerOpen = false;
+    drawerAnimating = false;
+    drawerOffset = 0;
+    drawer.position.z = cabinetZ - 0.12;
+    knob.position.z = cabinetZ - 0.45;
+    drawerCan.mesh.visible = false;
+    drawerItem.done = false;
+    drawerItem.label = 'Open the supply drawer';
+    drawerCollider.minZ = cabinetZ - 0.43;
+    drawerCollider.maxZ = cabinetZ + 0.19;
   }
 
   // Creature patrol waypoints (x, z). The creature links any two that have a clear straight
@@ -314,6 +373,18 @@ export function buildWorld(scene, sound) {
         const k = (out ? 0.08 : 0.82 + 0.18 * n) * f.scale;
         f.l.intensity = f.base * k;
         f.panel.material.emissiveIntensity = 2 * k;
+      }
+      if (drawerAnimating) {
+        drawerOffset = Math.min(0.48, drawerOffset + dt * 0.9);
+        drawer.position.z = cabinetZ - 0.12 - drawerOffset;
+        knob.position.z = cabinetZ - 0.45 - drawerOffset;
+        drawerCollider.minZ = cabinetZ - 0.43 - drawerOffset;
+        drawerCollider.maxZ = cabinetZ + 0.19 - drawerOffset;
+        if (drawerOffset >= 0.48) {
+          drawerAnimating = false;
+          drawerCan.mesh.visible = true;
+          drawerCan.mesh.position.set(cabinetX, 0.72, cabinetZ - 0.18 - drawerOffset);
+        }
       }
       if (opening) {
         doorAngle = Math.min(doorTargetAngle, doorAngle + dt * 1.8);
