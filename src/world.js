@@ -489,7 +489,7 @@ export function buildWorld(scene, sound) {
     label: 'Open the door',
     done: true,
     use: (ctx, self) => {
-      if (safeDoorAnimating || safeDoorAngle < 0.01) return;
+      if (safeDoorAnimating || safeDoorAngle > 0.01) return;
       self.done = true;
       safeZones[0].breached = true;
       safeZones[0].active = false;
