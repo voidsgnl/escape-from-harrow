@@ -179,6 +179,8 @@ export function buildWorld(scene, sound) {
   prop(26.5, 3.8, 1.4, 1.2, 1.4, 0x4d4338);
   lamp(23, 2.5, 0xb8c8bc, 7, 1.0);
 
+  const canMat = new THREE.MeshStandardMaterial({ color: 0x8c3a22, emissive: 0x4a1a0c, emissiveIntensity: 1.2, roughness: 0.6 });
+
   // Exit alcove: dim red emergency light
   lamp(29.6, 0, 0xff3322, 3, 0.4);
 
@@ -210,7 +212,7 @@ export function buildWorld(scene, sound) {
   let drawerOffset = 0;
   let drawerAnimating = false;
   const drawerItem = {
-    pos: new THREE.Vector3(cabinetX, 0, cabinetZ - 0.72),
+    pos: new THREE.Vector3(cabinetX, 0, cabinetZ - 1.15),
     label: 'Open the supply drawer',
     use: (ctx, self) => {
       if (!drawerOpen) {
@@ -233,7 +235,6 @@ export function buildWorld(scene, sound) {
 
   // Fuel cans: they turn up again at the start of every day (see respawnCans). No new lights,
   // just a faint glow on the material, so the light count never changes.
-  const canMat = new THREE.MeshStandardMaterial({ color: 0x8c3a22, emissive: 0x4a1a0c, emissiveIntensity: 1.2, roughness: 0.6 });
   const fuelCans = [
     { x: -4.5, z: 0.5 },   // one in the waiting room, for the first evening
     { x: 24.7, z: -3.6 },  // supply room
