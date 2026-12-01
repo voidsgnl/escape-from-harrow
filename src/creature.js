@@ -215,15 +215,16 @@ export class Creature {
     this.rig.group.visible = false;
   }
 
-  /** Put it at the nearest reachable waypoint outside the safe room and calm it down. */
+  /** Spawn at the waiting-room entrance when the player is safe, otherwise near the player. */
   reset(from = { x: -4, z: 3 }) {
+    const target = this.world.inSafe?.(from.x, from.z) ? { x: 7.2, z: 0 } : from;
     let best = this.nav.nodes[0], bd = Infinity;
     for (const n of this.nav.nodes) {
-      const d = Math.hypot(n.x - from.x, n.z - from.z);
+      const d = Math.hypot(n.x - target.x, n.z - target.z);
       if (d < bd) { bd = d; best = n; }
     }
     this.pos.set(best.x, 0, best.z);
-    this.face = Math.PI / 2;
+    this.face = Math.atan2(-(from.x - best.x), -(from.z - best.z));
     this.state = 'wander';
     this.path = [];
     this.pi = 0;
@@ -359,11 +360,21 @@ export class Creature {
   pickWanderTarget(player) {
     const nodes = this.nav.nodes;
     const here = this.nav.nearest(this.pos.x, this.pos.z);
+    // While the player is protected, patrol the entrance instead of wandering deeper
+    // into the map. This keeps the creature near the doorway.
+    if (this.world.inSafe?.(player.pos.x, player.pos.z)) {
+      const entrance = this.nav.nearest(7.2, 0);
+      if (here === entrance) {
+        this.idle = rand(CFG.idleMin, CFG.idleMax);
+        return;
+      }
+      this.goTo(nodes[entrance].x, nodes[entrance].z);
+      return;
+    }
     let idx;
-    // Often heads for the waypoint nearest the player, so it lurks outside the safe room's door
     if (Math.random() < CFG.huntBias) idx = this.nav.nearest(player.pos.x, player.pos.z);
     else idx = Math.floor(Math.random() * nodes.length);
-    if (idx === here) idx = (idx + 1 + Math.floor(Math.random() * (nodes.length - 1))) % nodes.length;
+    if (idx === here && nodes.length > 1) idx = (idx + 1 + Math.floor(Math.random() * (nodes.length - 1))) % nodes.length;
     this.goTo(nodes[idx].x, nodes[idx].z);
   }
 
