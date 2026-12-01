@@ -8,7 +8,8 @@ Progress log so work can resume in any new chat. **Update this file whenever a s
 - **Owner ran the game on 2026-12-01.** Confirmed correct: daylight look, character model, no console errors. Confirmed working: the creature appears at night and reacts to footsteps, the flashlight, being close, and direct line of sight even with no light and no noise.
 - Owner's complaint: once the creature chases you there is no way to escape. **Tuned on 2026-12-01** (see "Creature tuning"); needs a retest.
 - Not yet explicitly confirmed: the safe room keeping the creature out, and lamp fuel.
-- Phase 5 is in progress: first street slice added; test access, road loop, pickups and creature navigation before expanding the town. Next planned phase: Phase 6 (voices at the door).
+- Phase 5 is in progress: first street slice added; test access, road loop, pickups and creature navigation before expanding the town.
+- Phase 6 has its first playable slice in `main`: a night-time knock/voice event at the waiting-room entrance. It needs browser playtesting.
 
 ## Vision
 
@@ -33,7 +34,7 @@ A place you can't leave. By day you scavenge; when the light fades something com
 | 3 | Day/night + safe room | Day, dusk, night, dawn cycle. Creature only active at night. Waiting room is a safe zone. | A full day cycle plays; creature can't enter the safe room; Z skips the night | Merged, daylight look **confirmed**, safe-room behaviour **not yet confirmed** |
 | 4 | Lamp fuel | Lamp needs fuel gathered by day, so you must plan for the night | Safe room goes dark if fuel runs out; fuel is found/used | Code complete, **not yet confirmed** |
 | 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | **First street slice added; needs playtest** |
-| 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. Possible human-form disguise with learnable tells (use `character-b` or `c`). | A knock/voice event that can kill you if you open | Planned |
+| 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. Possible human-form disguise with learnable tells (use `character-b` or `c`). | A knock/voice event that can kill you if you open | **First event implemented; needs playtest** |
 | 7 | Mystery and ending | Notes/clues that hint at why the town exists; a real way out (or a real ending) | A playable start-to-finish run | Planned |
 | 8 | Look, sound, polish | PS1-style look or real models, spatial audio, hiding spots, first-person camera test, quality settings, FPS counter, menus | Ready to share (itch.io / Pages) | Planned |
 
@@ -52,6 +53,19 @@ Added the first outdoor area beyond the hospital exit:
 - Outdoor ground has no ceiling, and the existing day/night lighting and fog apply to it.
 
 Playtest required: unlock the hospital exit, walk outside, follow the road around the shop and back, check collision at fences/buildings, collect both outdoor cans, and test whether the creature can navigate the loop at night. This is the first street slice, not the finished town.
+
+## Phase 6: Voices at the door (first slice, 2026-12-01)
+
+Added the first night-time visitor event at the waiting-room entrance:
+
+- During night, if the player remains inside the fuelled waiting room, a single event triggers after a randomized 20–34 seconds.
+- Three procedural hollow knocks play, followed by a deliberately indistinct, human-like synthesized voice and subtitle: "I know you are in there. Please, open up."
+- The entrance door swings shut and becomes interactable once closed.
+- Pressing E to open it is the mistake: the waiting-room safe zone is breached immediately, and the creature can enter and hunt the player.
+- Leaving the door closed preserves the safe zone while the lamp has fuel.
+- At dawn, the creature leaves and the entrance resets to its normally open state. Retry also resets the door.
+
+Playtest required: reach night inside the lit waiting room, wait for the knock, confirm the door closes and the voice/knocks play, then test both choices. Keeping it shut should remain safe; opening it should let the creature cross the threshold and attack. Also test that the event does not trigger during day/dusk or after the lamp runs out. This is procedural audio, not recorded dialogue; the subtitle carries the actual line.
 
 ## Environmental scavenging (2026-12-01)
 
@@ -157,7 +171,8 @@ Balance guess: one day gives 4 cans = 240 s, a night costs about 130 s, so there
 - [ ] Owner retests the chase: can you get away by sprinting and breaking line of sight, or reaching the lit room?
 - [ ] Owner confirms the safe room and lamp fuel (checklists below)
 - [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
-- [ ] Start Phase 5
+- [ ] Playtest Phase 5 outdoor street slice
+- [ ] Playtest Phase 6 knock/voice event and door breach
 
 ## Playtest checklist
 
