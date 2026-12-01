@@ -119,7 +119,8 @@ class Nav {
       const total = dist[i] + Math.hypot(N[i].x - tx, N[i].z - tz);
       if (total < bestTotal) { bestTotal = total; end = i; }
     }
-    // No valid graph route: fail closed rather than walking directly through a wall.\n    if (end < 0) return [];
+    // No valid graph route: fail closed rather than walking directly through a wall.
+    if (end < 0) return [];
     const out = [{ x: tx, z: tz }];
     for (let i = end; i >= 0; i = prev[i]) out.push(N[i]);
     return out.reverse();
