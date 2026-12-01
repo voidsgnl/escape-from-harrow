@@ -215,8 +215,8 @@ export function buildWorld(scene, sound) {
   const waypoints = [
     // Waiting room (safe zone, unused by the creature)
     { x: -4, z: 2 }, { x: 0, z: 3 }, { x: 0, z: 0 }, { x: -4, z: -1.5 }, { x: 0, z: -2.5 }, { x: 4.5, z: 0 },
-    // Corridor (includes both doorways)
-    { x: 6, z: 0 }, { x: 9, z: 0 }, { x: 12, z: 0 }, { x: 15, z: 0 }, { x: 18, z: 0 },
+    // Corridor (includes both doorways); first point is just beyond the safe-room threshold.
+    { x: 6, z: 0 }, { x: 7.2, z: 0 }, { x: 9, z: 0 }, { x: 12, z: 0 }, { x: 15, z: 0 }, { x: 18, z: 0 },
     // Supply room
     { x: 20.5, z: 0 }, { x: 21.5, z: 3 }, { x: 23, z: 2.3 }, { x: 23, z: -2.3 }, { x: 26, z: 0 }, { x: 26, z: -2.5 },
   ];
