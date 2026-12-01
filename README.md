@@ -18,7 +18,7 @@ URL options (add to the address, for example `?debug&char=b`):
 | Option | Effect |
 | --- | --- |
 | `?debug` | Show the creature's state, the phase, lamp fuel and whether you're safe |
-| `?char=b` | Use another character model (letters a to r) |
+| `?char=b` | Use another character model (a, b or c) |
 | `?char=none` | Use the simple box character |
 | `?flip` | Turn the character model around if it walks backwards |
 
