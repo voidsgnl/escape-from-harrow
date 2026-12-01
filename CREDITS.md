@@ -6,7 +6,7 @@ Add one line per asset when you add it, even for CC0 files (it's good practice a
 
 | Asset | Files | Author / source | License |
 | --- | --- | --- | --- |
-| Character models (a to r) and textures | `public/models/character-*.glb`, `public/models/Textures/` | Believed to be Kenney's character pack (kenney.nl). Pack name not yet confirmed. | CC0 (confirmed by the repo owner, 2026-11-29) |
+| Character models (a, b, c) and textures | `public/models/character-a.glb`, `character-b.glb`, `character-c.glb`, `public/models/Textures/texture-a.png`, `texture-b.png`, `texture-c.png` | Believed to be Kenney's character pack (kenney.nl). Pack name not yet confirmed. | CC0 (confirmed by the repo owner, 2026-11-29) |
 
 CC0 means no attribution is required, but listing the source here keeps the repo easy to audit.
 
