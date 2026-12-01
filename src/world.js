@@ -243,6 +243,7 @@ export function buildWorld(scene, sound) {
   let drawerOffset = 0;
   let drawerTarget = 0;
   let drawerAnimating = false;
+  let drawerLootCollected = false;
   const drawerItem = {
     pos: new THREE.Vector3(cabinetX, 0, cabinetZ - 1.15),
     label: 'Open the supply drawer',
@@ -257,12 +258,13 @@ export function buildWorld(scene, sound) {
     },
   };
   const drawerLoot = {
-    pos: new THREE.Vector3(cabinetX, 0, cabinetZ - 1.05),
+    pos: new THREE.Vector3(cabinetX, 0, cabinetZ - 1.45),
     label: 'Take the fuel can',
-    done: false,
+    done: true,
     use: (ctx, self) => {
       if (!drawerOpen || drawerAnimating || self.done) return;
       self.done = true;
+      drawerLootCollected = true;
       drawerCanMesh.visible = false;
       ctx.addCan();
       sound.blip(520, 0.12, 'square', 0.06, 380);
@@ -302,7 +304,8 @@ export function buildWorld(scene, sound) {
     drawer.position.z = cabinetZ - 0.12;
     knob.position.z = cabinetZ - 0.45;
     drawerCanMesh.visible = false;
-    drawerLoot.done = false;
+    drawerLootCollected = false;
+    drawerLoot.done = true;
     drawerItem.label = 'Open the supply drawer';
     drawerCollider.minZ = cabinetZ - 0.43;
     drawerCollider.maxZ = cabinetZ + 0.19;
@@ -425,7 +428,8 @@ export function buildWorld(scene, sound) {
         drawerCanMesh.position.set(cabinetX, 0.98, cabinetZ - 0.3 - drawerOffset);
         if (Math.abs(drawerOffset - drawerTarget) < 0.0001) {
           drawerAnimating = false;
-          drawerCanMesh.visible = drawerOpen && !drawerLoot.done;
+          drawerLoot.done = !drawerOpen || drawerLootCollected;
+          drawerCanMesh.visible = drawerOpen && !drawerLootCollected;
         }
       }
       if (opening) {
