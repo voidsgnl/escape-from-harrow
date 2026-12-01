@@ -39,6 +39,18 @@ A place you can't leave. By day you scavenge; when the light fades something com
 
 Rule of thumb: **playtest after every phase** before starting the next. Keep each phase small enough to finish in a weekend.
 
+## Environmental scavenging (2026-12-01)
+
+Added the first searchable storage container in the supply room:
+
+- A wooden supply cabinet with a sliding drawer.
+- Press E once to pull the drawer open; press E again to take the fuel can inside.
+- Opening the drawer makes a small scraping sound and sends a short-range noise event to the creature.
+- The drawer and its collision bounds move together, so the player cannot walk through the open drawer.
+- The drawer resets closed and its fuel can returns at the start of each new day, using the existing daily respawn hook.
+
+Owner should test the drawer in the supply room, collect the can, and confirm the inventory count increases. Build/test still required.
+
 ## Creature tuning (2026-12-01)
 
 Feedback: detection works (footsteps, flashlight, close range, line of sight in the dark), but once it chases you there is no way to escape.
