@@ -8,8 +8,9 @@ Progress log so work can resume in any new chat. **Update this file whenever a s
 - **Owner ran the game on 2026-12-01.** Confirmed correct: daylight look, character model, no console errors. Confirmed working: the creature appears at night and reacts to footsteps, the flashlight, being close, and direct line of sight even with no light and no noise.
 - Owner's complaint: once the creature chases you there is no way to escape. **Tuned on 2026-12-01** (see "Creature tuning"); needs a retest.
 - Not yet explicitly confirmed: the safe room keeping the creature out, and lamp fuel.
-- Phase 5 is in progress: first street slice added; test access, road loop, pickups and creature navigation before expanding the town.
-- Phase 6 has its first playable slice in `main`: a night-time knock/voice event at the waiting-room entrance. It needs browser playtesting.
+- Phase 5: first outdoor street slice is in `main` and **playtest confirmed working by owner (2026-12-01)**.
+- Phase 6: night-time knock/voice event is in `main` and **playtest confirmed working by owner (2026-12-01)**.
+- Phase 7: first mystery-and-ending slice is now in `main`; three readable clues lead to an emergency radio and a short ending sequence. Awaiting playtest.
 
 ## Vision
 
@@ -33,9 +34,9 @@ A place you can't leave. By day you scavenge; when the light fades something com
 | 2 | Creature AI | A hunter that reacts to sound and sight, caught/retry flow, `?debug` readout | Playtested and tuned | Detection **confirmed**; chase balance retuned, **needs retest** |
 | 3 | Day/night + safe room | Day, dusk, night, dawn cycle. Creature only active at night. Waiting room is a safe zone. | A full day cycle plays; creature can't enter the safe room; Z skips the night | Merged, daylight look **confirmed**, safe-room behaviour **not yet confirmed** |
 | 4 | Lamp fuel | Lamp needs fuel gathered by day, so you must plan for the night | Safe room goes dark if fuel runs out; fuel is found/used | Code complete, **not yet confirmed** |
-| 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | **First street slice added; needs playtest** |
-| 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. Possible human-form disguise with learnable tells (use `character-b` or `c`). | A knock/voice event that can kill you if you open | **First event implemented; needs playtest** |
-| 7 | Mystery and ending | Notes/clues that hint at why the town exists; a real way out (or a real ending) | A playable start-to-finish run | Planned |
+| 5 | The town outside | Small outdoor street (streets, a few buildings) where roads loop back; more scavenge spots | Walk out the door, explore, return before dusk | **First slice playtested and confirmed** |
+| 6 | Voices at the door | At night something outside the door speaks and knocks. Opening it is the mistake. Possible human-form disguise with learnable tells (use `character-b` or `c`). | A knock/voice event that can kill you if you open | **First event playtested and confirmed** |
+| 7 | Mystery and ending | Notes/clues that hint at why the town exists; a real way out (or a real ending) | A playable start-to-finish run | **First clue-to-ending slice implemented; needs playtest** |
 | 8 | Look, sound, polish | PS1-style look or real models, spatial audio, hiding spots, first-person camera test, quality settings, FPS counter, menus | Ready to share (itch.io / Pages) | Planned |
 
 Rule of thumb: **playtest after every phase** before starting the next. Keep each phase small enough to finish in a weekend.
@@ -53,6 +54,18 @@ Added the first outdoor area beyond the hospital exit:
 - Outdoor ground has no ceiling, and the existing day/night lighting and fog apply to it.
 
 Playtest required: unlock the hospital exit, walk outside, follow the road around the shop and back, check collision at fences/buildings, collect both outdoor cans, and test whether the creature can navigate the loop at night. This is the first street slice, not the finished town.
+
+## Phase 7: Mystery and ending (first slice, 2026-12-01)
+
+Added a three-clue mystery trail and a first ending:
+
+- Read the reception note to learn the survival rules (clue 1).
+- Find the maintenance report in the supply room: it reveals that the road loops and the hospital light affects the creature (clue 2).
+- Find the handwritten message outside the boarded shop: it identifies the emergency frequency and radio location (clue 3).
+- Use the emergency radio at the eastern road barrier. It refuses to work until all three clues have been read.
+- A short ending overlay closes the chapter and allows a clean restart. This is the first ending, not yet the full narrative finale.
+
+Playtest required: read all three notes, verify each can only be collected once, try the radio before and after finding all clues, and confirm the ending/restart work. Also confirm the third note and radio are reachable without getting stuck against the perimeter.
 
 ## Phase 6: Voices at the door (first slice, 2026-12-01)
 
@@ -171,8 +184,9 @@ Balance guess: one day gives 4 cans = 240 s, a night costs about 130 s, so there
 - [ ] Owner retests the chase: can you get away by sprinting and breaking line of sight, or reaching the lit room?
 - [ ] Owner confirms the safe room and lamp fuel (checklists below)
 - [ ] `.github/workflows/deploy.yml`: **blocked**, the token is refused under `.github/workflows` (needs the `workflow` scope, or the owner adds the file by hand). Content: Node 20, `cache: npm`, `npm ci`, `npm run build`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` (path `dist`), `actions/deploy-pages@v4`, permissions `contents: read`, `pages: write`, `id-token: write`.
-- [ ] Playtest Phase 5 outdoor street slice
-- [ ] Playtest Phase 6 knock/voice event and door breach
+- [x] Playtest Phase 5 outdoor street slice — owner confirmed all good (2026-12-01)
+- [x] Playtest Phase 6 knock/voice event and door breach — owner confirmed all good (2026-12-01)
+- [ ] Playtest Phase 7 clue trail, radio gate and ending
 
 ## Playtest checklist
 
@@ -204,6 +218,7 @@ Write results under "Playtest notes".
 - 2026-11-30 (owner): "the daylight is not actually daylight". Fixed.
 - 2026-12-01 (owner): "all correct" after checking the daylight, the character model and the console.
 - 2026-12-01 (owner): the creature appears at night and responds to the flashlight and footsteps, to you being close even without noise, and to a direct line of sight even with no flashlight and no noise. When it runs after you there is no way to escape; it reaches you at a faster speed. Retuned (see "Creature tuning").
+- 2026-12-01 (owner): Phase 5 town street and Phase 6 voices-at-the-door event both confirmed working ("all good").
 
 ## Known risks (untested code)
 
@@ -234,3 +249,5 @@ Write results under "Playtest notes".
 - 2026-11-30: Phase 4 built: lamp fuel, fuel tank and cans (respawn daily), HUD gauge, creature enters when the lamp is out, Z needs enough fuel. Daylight reworked after the owner said it did not look like daylight.
 - 2026-12-01: Owner removed 15 unused characters (kept a, b, c). Owner ran the game and reported "all correct" (daylight, character, console).
 - 2026-12-01: Owner confirmed creature detection works but said the chase is inescapable. Tuned: chase 4.0, trail speed 3.0, 0.7 s reaction pause, catch 0.85, sprint stamina about 7 s. Awaiting retest.
+- 2026-12-01: Owner playtested Phase 5 (town street) and Phase 6 (voices at the door); both confirmed working.
+- 2026-12-01: Added Phase 7 first slice: three clues, an emergency radio gated behind all clues, and a short ending/restart overlay.
